@@ -7,6 +7,10 @@ Texas Hold'em with the iPad as dealer and table, and each player's phone as thei
 2. Players scan the QR code, type a name and join.
 3. Tap Deal. Everyone needs internet; the iPad screen must stay on with the app open.
 
+Chips are kept against each username, even after closing the app. Set starting chips before the first deal,
+see totals under Scores, and reset them in Table settings. On both devices use Share > Add to Home Screen.
+Add the iPad icon before the first game: the icon and Safari keep separate scores.
+
 Tap a player's box on the iPad to fold for them, add chips or remove them.
 
 ## How it works

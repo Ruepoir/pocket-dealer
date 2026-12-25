@@ -4,7 +4,7 @@ const P = require('../engine.js');
 
 const table = (...chips) => {
   const g = P.createGame();
-  chips.forEach((c, i) => { P.addPlayer(g, 'id' + i, 'P' + i).chips = c; });
+  chips.forEach((c, i) => { const p = P.addPlayer(g, 'id' + i, 'P' + i); p.chips = c; g.bank['n:p' + i].chips = g.bank['n:p' + i].boughtIn = c; });
   return g;
 };
 const sum = g => g.players.reduce((s, p) => s + p.chips + (P.betting(g) ? p.total : 0), 0);
@@ -125,4 +125,36 @@ test('5000 random hands never lose chips or get stuck', () => {
     }
     assert.equal(sum(g), before);
   }
+});
+
+test('chips stay with the username after leaving and after a save and reload', () => {
+  let g = table(1000, 1000);
+  P.startHand(g); P.act(g, 0, 'fold');
+  P.removePlayer(g, 0);
+  g = JSON.parse(JSON.stringify(g));
+  assert.equal(P.addPlayer(g, 'newdevice', 'p0').chips, 995);
+  assert.deepEqual(P.scores(g).map(r => [r.name, r.net, r.wins, r.hands]), [['P1', 5, 1, 1], ['P0', -5, 0, 1]]);
+});
+
+test('a connected name cannot be taken, a disconnected one moves to the new device', () => {
+  const g = table(1000);
+  assert.throws(() => P.addPlayer(g, 'other', 'P0', () => true), /already/);
+  assert.equal(P.addPlayer(g, 'other', 'P0', () => false).seat, 0);
+  assert.equal(g.players.length, 1);
+});
+
+test('starting chips changed before the first hand, and top ups are not counted as winnings', () => {
+  const g = P.createGame();
+  P.addPlayer(g, 'a', 'Ana');
+  P.setStartChips(g, 5000);
+  assert.equal(g.players[0].chips, 5000);
+  P.addChips(g, 0, 5000);
+  assert.equal(P.scores(g)[0].net, 0);
+});
+
+test('both blinds leaving early still pays out their chips', () => {
+  const g = table(1000, 1000, 1000);
+  P.startHand(g);
+  P.forceFold(g, 1); P.forceFold(g, 2);
+  assert.equal(g.players[0].chips, 1015);
 });

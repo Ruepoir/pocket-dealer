@@ -4,6 +4,9 @@
   const room = saved.room || randomCode(6);
   let game = saved.game || Poker.createGame();
   const conns = new Map(); // player id -> open connection
+  const seen = new Map(); // player id -> time last heard from
+  const here = id => conns.has(id) && conns.get(id).open && Date.now() - seen.get(id) < 10000;
+  let shown = '';
   let peer, selected = null;
 
   const save = () => store.set('pd-table', { room, game });
@@ -20,8 +23,10 @@
       if (!msg || typeof msg !== 'object') return;
       try {
         if (msg.type === 'join' && typeof msg.id === 'string' && msg.id.length >= 8) {
-          Poker.addPlayer(game, msg.id, msg.name);
-          id = msg.id;
+          // A different device taking over a name is only allowed once the old one has gone quiet.
+          id = Poker.addPlayer(game, msg.id, msg.name, here).id;
+          seen.set(id, Date.now());
+          for (const other of [...conns.keys()]) if (!game.players.some(p => p.id === other)) { conns.get(other).close(); conns.delete(other); }
           const old = conns.get(id);
           conns.set(id, conn);
           if (old && old !== conn) old.close();
@@ -29,11 +34,13 @@
         }
         const p = game.players.find(x => x.id === id);
         if (!p || conns.get(id) !== conn) return;
+        seen.set(id, Date.now());
+        if (msg.type === 'ping') return conn.send({ type: 'pong' });
         if (msg.type === 'act') Poker.act(game, p.seat, msg.action, msg.amount);
         else if (msg.type === 'leave') { Poker.removePlayer(game, p.seat); conns.delete(id); conn.send({ type: 'left' }); }
         update();
       } catch (e) {
-        if (conn.open) conn.send({ type: 'error', message: e.message });
+        if (conn.open) conn.send({ type: 'error', message: e.message, fatal: msg.type === 'join' });
         send(id);
       }
     });
@@ -77,16 +84,20 @@
     $('deal').disabled = ready < 2;
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
     $('join').classList.toggle('compact', v.handNo > 0);
+    $('setup').hidden = v.handNo > 0;
+    for (const [field, k] of [['setupChips', 'startChips'], ['setupSb', 'sb'], ['setupBb', 'bb']])
+      if (document.activeElement !== $(field)) $(field).value = game.settings[k];
+    shown = presence();
     $('seats').replaceChildren(...v.players.map(p => {
       const id = game.players.find(x => x.seat === p.seat).id;
-      const seat = el('button', 'seat' + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (conns.has(id) ? '' : ' offline'));
+      const seat = el('button', 'seat' + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (here(id) ? '' : ' offline'));
       const name = el('div', 'name', p.name);
       if (p.seat === v.dealerSeat) name.append(el('span', 'button-chip', 'D'));
       const cards = el('div', 'cards small-cards');
       if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
       else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
-        el('div', 'muted', !conns.has(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
+        el('div', 'muted', !here(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
       seat.onclick = () => openSeat(p.seat);
       return seat;
     }));
@@ -114,6 +125,16 @@
     update();
   });
 
+  function applySettings(chips, small, big) {
+    const num = (value, k, min) => Math.max(min, Math.floor(Number(value)) || game.settings[k]);
+    const sb = num(small, 'sb', 1);
+    game.settings.sb = sb; game.settings.bb = num(big, 'bb', sb);
+    Poker.setStartChips(game, num(chips, 'startChips', 10));
+  }
+  for (const field of ['setupChips', 'setupSb', 'setupBb']) $(field).addEventListener('change', () => {
+    applySettings($('setupChips').value, $('setupSb').value, $('setupBb').value);
+    update();
+  });
   $('openSettings').onclick = () => {
     for (const k of ['startChips', 'sb', 'bb']) $(k).value = game.settings[k];
     $('settings').returnValue = 'cancel';
@@ -121,19 +142,28 @@
   };
   $('settings').addEventListener('close', () => {
     const what = $('settings').returnValue;
-    const num = (k, min) => Math.max(min, Math.floor(Number($(k).value)) || game.settings[k]);
-    if (what === 'save') {
-      const sb = num('sb', 1);
-      game.settings = { startChips: num('startChips', 10), sb, bb: num('bb', sb) };
-    } else if (what === 'reset' && confirm('Start a new game? Chips go back to the starting amount.')) {
+    if (what === 'save') applySettings($('startChips').value, $('sb').value, $('bb').value);
+    else if (what === 'reset' && confirm('Reset all scores? Everyone goes back to the starting chips.')) {
       const fresh = Poker.createGame(game.settings);
       game.players.filter(p => !p.leaving).forEach(p => Poker.addPlayer(fresh, p.id, p.name));
       game = fresh;
     } else return;
     update();
   });
+  $('openScores').onclick = () => {
+    const rows = Poker.scores(game).map(r => {
+      const tr = el('tr');
+      tr.append(el('td', '', r.name), el('td', '', r.chips), el('td', '', (r.net > 0 ? '+' : '') + r.net), el('td', '', r.wins + ' of ' + r.hands));
+      return tr;
+    });
+    $('scoreRows').replaceChildren(...rows);
+    $('scores').showModal();
+  };
 
   $('deal').onclick = () => { try { Poker.startHand(game); } catch (e) { $('message').textContent = e.message; return; } update(); };
+
+  const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
+  setInterval(() => { if (presence() !== shown) render(); }, 2000);
 
   showJoin(); render(); connect(); keepAwake();
 })();

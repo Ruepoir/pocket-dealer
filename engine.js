@@ -56,7 +56,7 @@
     return {
       settings: Object.assign({ startChips: 1000, sb: 5, bb: 10 }, settings),
       players: [], phase: 'lobby', board: [], deck: [], dealerSeat: -1, turnSeat: null,
-      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0,
+      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {},
     };
   }
   const bySeat = (g, seat) => g.players.find(p => p.seat === seat);
@@ -64,16 +64,37 @@
   const live = g => g.players.filter(p => p.inHand && !p.folded);
   const actionable = g => live(g).filter(p => !p.allIn);
 
-  function addPlayer(g, id, name) {
+  const nameKey = name => 'n:' + name.toLowerCase();
+  /* Chips belong to the username. isConnected(id) says whether a seated player's device is still there. */
+  function addPlayer(g, id, name, isConnected) {
     const existing = g.players.find(p => p.id === id);
     if (existing) { existing.leaving = false; return existing; }
+    name = String(name || '').trim().slice(0, 14) || 'Player ' + (g.nextSeat + 1);
+    const same = g.players.find(p => nameKey(p.name) === nameKey(name));
+    if (same) {
+      // Same person on another device or app: hand over the seat, but never from someone still connected.
+      if (isConnected && isConnected(same.id)) throw new Error('That name is already at the table');
+      same.id = id; same.leaving = false;
+      return same;
+    }
     if (g.players.length >= MAX_PLAYERS) throw new Error('The table is full');
-    const p = { id, seat: g.nextSeat++, name: String(name || '').trim().slice(0, 14) || 'Player ' + g.nextSeat,
-      chips: g.settings.startChips, bet: 0, total: 0, cards: [], inHand: false, folded: false, allIn: false,
-      actedAt: null, last: '', leaving: false };
+    const record = g.bank[nameKey(name)] || (g.bank[nameKey(name)] =
+      { name, chips: g.settings.startChips, boughtIn: g.settings.startChips, hands: 0, wins: 0 });
+    const p = { id, seat: g.nextSeat++, name: record.name, chips: record.chips, bet: 0, total: 0, cards: [],
+      inHand: false, folded: false, allIn: false, actedAt: null, last: '', leaving: false };
     g.players.push(p);
     return p;
   }
+  const remember = (g, p) => { g.bank[nameKey(p.name)].chips = p.chips; };
+  /* A new starting amount applies to everyone who has not finished a hand yet. */
+  function setStartChips(g, amount) {
+    g.settings.startChips = amount;
+    if (betting(g)) return;
+    for (const r of Object.values(g.bank)) if (!r.hands) r.chips = r.boughtIn = amount;
+    for (const p of g.players) p.chips = g.bank[nameKey(p.name)].chips;
+  }
+  const scores = g => Object.values(g.bank).map(r => ({ name: r.name, chips: r.chips, net: r.chips - r.boughtIn, hands: r.hands, wins: r.wins }))
+    .sort((a, b) => b.net - a.net || b.chips - a.chips);
   /* Removes now if between hands; otherwise folds and removes after the hand. */
   function removePlayer(g, seat) {
     const p = bySeat(g, seat);
@@ -85,6 +106,8 @@
     const p = bySeat(g, seat);
     if (!p || (betting(g) && p.inHand) || !(amount > 0)) return false;
     p.chips += Math.floor(amount);
+    g.bank[nameKey(p.name)].boughtIn += Math.floor(amount);
+    remember(g, p);
     return true;
   }
 
@@ -204,6 +227,7 @@
     }).filter(p => p.amount > 0);
     const extra = g.players.reduce((s, p) => s + Math.max(0, p.total - prev), 0);
     if (extra && pots.length) pots[pots.length - 1].amount += extra;
+    else if (extra) pots.push({ amount: extra, eligible: contenders });
     return pots;
   }
   function finish(g) {
@@ -232,7 +256,14 @@
     g.results = [...won].map(([p, amount]) => ({ seat: p.seat, name: p.name, amount,
       hand: showdown ? handName(scores.get(p)) : null }));
     g.phase = 'showdown'; g.turnSeat = null; g.currentBet = 0;
-    for (const p of g.players) p.bet = 0;
+    for (const p of g.players) {
+      p.bet = 0;
+      remember(g, p);
+      if (!p.inHand) continue;
+      const record = g.bank[nameKey(p.name)];
+      record.hands++;
+      if (g.results.some(r => r.seat === p.seat)) record.wins++;
+    }
   }
 
   /* What one screen may see. seat = null for the table. Never includes ids or the deck. */
@@ -252,6 +283,6 @@
   }
 
   const api = { MAX_PLAYERS, newDeck, evaluate, compare, handName, createGame, addPlayer, removePlayer, addChips,
-    startHand, act, options, forceFold, view, betting };
+    setStartChips, scores, startHand, act, options, forceFold, view, betting };
   if (typeof module !== 'undefined') module.exports = api; else root.Poker = api;
 })(typeof window !== 'undefined' ? window : globalThis);

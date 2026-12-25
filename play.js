@@ -2,8 +2,9 @@
 (function () {
   let id = store.get('pd-id');
   if (!id) { id = randomCode(16); store.set('pd-id', id); }
-  let room = '', name = '', peer = null, conn = null, view = null, peeking = false, timer = null;
+  let room = '', name = '', peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0;
 
+  $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const query = new URLSearchParams(location.search).get('room');
   const last = store.get('pd-last') || {};
   $('room').value = (query || last.room || '').toUpperCase();
@@ -42,9 +43,11 @@
   }
 
   function receive(msg) {
+    heard = Date.now();
+    if (msg.type === 'pong') return;
     if (msg.type === 'left') return leave('You have left the table.');
     if (msg.type === 'error') {
-      if (!view) { leave(msg.message); return; }
+      if (msg.fatal || !view) { leave(msg.message); return; }
       return status(msg.message);
     }
     if (msg.type !== 'state') return;
@@ -96,6 +99,12 @@
     $('actions').hidden = true; // stops double taps; the table replies with the new state
     conn.send({ type: 'act', action, amount });
   }
+  // Notices a table that has silently gone, and tells the table this player is still here.
+  setInterval(() => {
+    if (!view || !conn || !conn.open) return;
+    if (Date.now() - heard > 12000) { heard = Date.now(); join(); }
+    else conn.send({ type: 'ping' });
+  }, 3000);
   $('slider').oninput = label;
   $('minBtn').onclick = () => setRaise(view.you.options.minTo);
   $('potBtn').onclick = () => setRaise(view.currentBet + view.pot + view.you.options.toCall);
@@ -110,7 +119,7 @@
   $('peek').addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     peek(false);
-    if (!document.hidden && peer && (!conn || !conn.open)) join();
+    if (!document.hidden && peer && (!conn || !conn.open || Date.now() - heard > 8000)) join();
   });
 
   $('leave').onclick = () => {

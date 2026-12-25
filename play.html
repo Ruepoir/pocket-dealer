@@ -6,7 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
+<meta name="apple-mobile-web-app-title" content="Poker Hand">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="player.webmanifest">
 <link rel="stylesheet" href="style.css">
 <title>Pocket Dealer: your hand</title>
 </head>
@@ -16,6 +18,7 @@
   <label>Table code <input id="room" maxlength="6" autocapitalize="characters" autocomplete="off" required></label>
   <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
   <button class="primary">Join table</button>
+  <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen, and join from the icon.</p>
   <div id="joinError" class="error"></div>
 </form>
 <div id="game" hidden>
