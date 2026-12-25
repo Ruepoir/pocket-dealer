@@ -54,6 +54,7 @@
     clearTimeout(timer);
     const wasMine = view && view.turnSeat === view.you.seat;
     view = msg.view;
+    $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
     store.set('pd-last', { room, name });
     $('joinForm').hidden = true; $('game').hidden = false;
     render();

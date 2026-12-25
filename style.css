@@ -81,3 +81,7 @@ th, td { padding: 8px 4px; text-align: left; border-bottom: 1px solid #ffffff25;
 .row > .target { width: auto; }
 .choice { display: block; width: 100%; margin: 8px 0; background: #1d5a40; border: 3px solid transparent; }
 .choice.winner { border-color: #f2c14e; }
+a { color: inherit; opacity: .7; font-size: 14px; }
+.role { display: block; width: 100%; margin: 14px 0; padding: 22px; font-size: 24px; }
+.role span { display: block; font-size: 14px; font-weight: 400; margin-top: 6px; }
+.give { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 10px; background: #f2c14e; color: #17231d; font-weight: 700; font-size: 14px; }

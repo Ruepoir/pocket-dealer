@@ -158,3 +158,14 @@ test('both blinds leaving early still pays out their chips', () => {
   P.forceFold(g, 1); P.forceFold(g, 2);
   assert.equal(g.players[0].chips, 1015);
 });
+
+test('chips given during a hand arrive when it ends and are not winnings', () => {
+  const g = table(1000, 1000);
+  P.startHand(g);
+  P.addChips(g, 0, 500);
+  assert.equal(g.players[0].chips, 995);
+  assert.equal(P.view(g, null).players[0].pending, 500);
+  P.act(g, 0, 'fold');
+  assert.equal(g.players[0].chips, 1495);
+  assert.equal(P.scores(g).find(r => r.name === 'P0').net, -5);
+});

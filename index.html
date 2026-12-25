@@ -12,63 +12,25 @@
 <link rel="stylesheet" href="style.css">
 <title>Pocket Dealer</title>
 </head>
-<body class="table">
-<header>
-  <strong>Pocket Dealer</strong>
-  <span id="status">Connecting…</span>
-  <span class="row"><button type="button" class="small" data-help>How to play</button><button id="openScores" class="small">Scores</button><button id="openSettings" class="small">Table settings</button></span>
-</header>
-<main>
-  <section id="join">
-    <div id="qr"></div>
-    <div><div class="muted">Scan to join, or enter code</div><div id="code"></div><div class="muted" id="link"></div></div>
-  </section>
-  <section id="setup">
-    <label>Starting chips <input id="setupChips" type="number" inputmode="numeric" min="10"></label>
-    <label>Small blind <input id="setupSb" type="number" inputmode="numeric" min="1"></label>
-    <label>Big blind <input id="setupBb" type="number" inputmode="numeric" min="2"></label>
-  </section>
-  <section id="felt">
-    <div id="pot"></div>
-    <div id="board" class="cards"></div>
-    <div id="message"></div>
-    <button id="deal" class="primary">Deal</button>
-  </section>
-  <section id="seats"></section>
-</main>
-<dialog id="settings">
-  <form method="dialog">
-    <h2>Table settings</h2>
-    <label>Starting chips <input id="startChips" type="number" inputmode="numeric" min="10"></label>
-    <label>Small blind <input id="sb" type="number" inputmode="numeric" min="1"></label>
-    <label>Big blind <input id="bb" type="number" inputmode="numeric" min="2"></label>
-    <p class="muted">Blinds change from the next hand. Starting chips apply to anyone who has not finished a hand yet.</p>
-    <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><button value="reset" class="danger">Reset scores</button></div>
-  </form>
-</dialog>
-<dialog id="scores">
-  <form method="dialog">
-    <h2>Scores</h2>
-    <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
-    <button class="primary">Close</button>
-  </form>
-</dialog>
-<dialog id="seatDialog">
-  <form method="dialog">
-    <h2 id="seatName"></h2>
-    <div class="row">
-      <button value="fold" id="foldFor">Fold for them</button>
-      <button value="chips" id="topUp">Add starting chips</button>
-      <button value="remove" class="danger">Remove player</button>
-      <button value="cancel">Close</button>
-    </div>
-  </form>
-</dialog>
+<body class="player">
+<form id="start">
+  <h1>Pocket Dealer</h1>
+  <div id="roles">
+    <p>Who are you?</p>
+    <button type="button" class="role primary" data-role="dealer">Dealer<span>Runs the table and gives out chips. Does not play.</span></button>
+    <button type="button" class="role" data-role="player">Player<span>Gets cards and chips, and bets.</span></button>
+    <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
+  </div>
+  <div id="details" hidden>
+    <h2 id="roleTitle"></h2>
+    <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
+    <label id="codeLabel">Table code (on the dealer’s screen) <input id="room" maxlength="6" autocapitalize="characters" autocomplete="off"></label>
+    <button class="primary">Continue</button>
+    <p><button type="button" id="back" class="small">Back</button></p>
+  </div>
+</form>
 <script src="vendor/peerjs.min.js"></script>
-<script src="vendor/qrcode.js"></script>
-<script src="engine.js"></script>
 <script src="common.js"></script>
-<script src="table.js"></script>
-<script src="tutorial.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

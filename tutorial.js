@@ -1,4 +1,4 @@
-/* "How to play": a paged guide with diagrams, shown over either screen so the game stays connected. */
+/* "How to play": a paged guide with diagrams, for players, shown over the game so it stays connected. */
 (function () {
   const svg = (h, body) => `<svg viewBox="0 0 320 ${h}" class="diagram" role="img">${body}</svg>`;
   const box = (x, y, w, h, fill, r = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
@@ -170,11 +170,11 @@
   }
 
   const PAGES = [
-    ['Set up the table', setup, ['Open Pocket Dealer on the iPad and put it where everyone can see.',
+    ['Set up the table', setup, ['On the iPad, open Pocket Dealer, choose Dealer and enter a name. Put it where everyone can see.',
       'Each player scans the QR code, or types the table code, then enters their name.',
       'Choose starting chips and blinds, then tap Deal. You need at least two players.']],
     ['Your phone', phoneScreen, ['Hold the button to see your cards, and let go to hide them.',
-      'The move buttons only appear on your turn.']],
+      'The move buttons only appear on your turn.', 'Your chips are saved against your name, so use the same one next time.']],
     ['A hand, step by step', flow, ['There is a round of betting after steps 1 to 4.',
       'Use any five of your two cards and the five shared ones. If everyone else folds, you win without showing.']],
     ['Dealer and blinds', dealerDemo, ['The two players after the dealer put in forced bets, called blinds.',
@@ -185,10 +185,6 @@
     ['Winning hands', rankings, ['Best at the top. Equal hands are settled by the higher cards, or split the pot.']],
     ['Practice hand', practice, []],
     ['Which hand wins?', quiz, []],
-    ['Running the table', null, ['Tap a player on the iPad to fold for them, add chips or remove them.',
-      'Scores shows everyone’s chips, how far up or down they are, and hands won.',
-      'Table settings changes the blinds or resets all scores.',
-      'Chips are saved against each name, so use the same name next time.']],
   ];
 
   const dialog = el('dialog', 'tutorial');

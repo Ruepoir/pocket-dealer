@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
-<meta name="apple-mobile-web-app-title" content="Poker Hand">
+<meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="player.webmanifest">
 <link rel="stylesheet" href="style.css">
@@ -21,9 +21,10 @@
   <button type="button" class="small" data-help>How to play</button>
   <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen, and join from the icon.</p>
   <div id="joinError" class="error"></div>
+  <p><a href="index.html">Back to start</a></p>
 </form>
 <div id="game" hidden>
-  <header><strong id="me"></strong><span id="chips"></span></header>
+  <header><span><strong id="me"></strong><br><span class="muted" id="dealerName"></span></span><span id="chips"></span></header>
   <div id="status"></div>
   <div id="board" class="cards small-cards"></div>
   <div id="pot"></div>

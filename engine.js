@@ -104,11 +104,21 @@
   }
   function addChips(g, seat, amount) {
     const p = bySeat(g, seat);
-    if (!p || (betting(g) && p.inHand) || !(amount > 0)) return false;
-    p.chips += Math.floor(amount);
-    g.bank[nameKey(p.name)].boughtIn += Math.floor(amount);
-    remember(g, p);
+    amount = Math.floor(amount);
+    if (!p || !(amount > 0)) return false;
+    const record = g.bank[nameKey(p.name)];
+    record.pending = (record.pending || 0) + amount;
+    if (!(betting(g) && p.inHand)) payPending(g);
     return true;
+  }
+  /* Handed over between hands, so a gift never changes a bet that is being made. */
+  function payPending(g) {
+    for (const [key, record] of Object.entries(g.bank)) {
+      if (!record.pending) continue;
+      const p = g.players.find(x => nameKey(x.name) === key);
+      if (p) p.chips += record.pending;
+      record.chips += record.pending; record.boughtIn += record.pending; record.pending = 0;
+    }
   }
 
   /* First player after `seat`, going round the table, who passes `test`. */
@@ -264,6 +274,8 @@
       record.hands++;
       if (g.results.some(r => r.seat === p.seat)) record.wins++;
     }
+    payPending(g);
+    g.players = g.players.filter(p => !p.leaving);
   }
 
   /* What one screen may see. seat = null for the table. Never includes ids or the deck. */
@@ -274,7 +286,7 @@
     return {
       phase: g.phase, board: g.board.slice(), pot: total, currentBet: g.currentBet, turnSeat: g.turnSeat,
       dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo, settings: g.settings,
-      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, bet: p.bet, last: p.last,
+      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, bet: p.bet, last: p.last,
         inHand: p.inHand, folded: p.folded, allIn: p.allIn,
         cards: reveal && p.inHand && !p.folded ? p.cards.slice() : null })),
       you: me ? { seat: me.seat, cards: me.cards.slice(), options: options(g, seat),

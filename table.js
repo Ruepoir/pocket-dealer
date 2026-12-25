@@ -1,5 +1,8 @@
 /* The iPad: holds the whole game and sends each player only what they may see. */
 (function () {
+  const dealer = store.get('pd-dealer');
+  if (!dealer) return location.replace('index.html');
+  $('dealerName').textContent = 'Dealer: ' + dealer;
   const saved = store.get('pd-table') || {};
   const room = saved.room || randomCode(6);
   let game = saved.game || Poker.createGame();
@@ -13,7 +16,7 @@
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
-    if (conn && conn.open && p) conn.send({ type: 'state', view: Poker.view(game, p.seat) });
+    if (conn && conn.open && p) conn.send({ type: 'state', dealer, view: Poker.view(game, p.seat) });
   }
   function update() { save(); render(); conns.forEach((c, id) => send(id)); }
 
@@ -23,6 +26,7 @@
       if (!msg || typeof msg !== 'object') return;
       try {
         if (msg.type === 'join' && typeof msg.id === 'string' && msg.id.length >= 8) {
+          if (String(msg.name).trim().toLowerCase() === dealer.toLowerCase()) throw new Error('That is the dealer’s name. Pick another.');
           // A different device taking over a name is only allowed once the old one has gone quiet.
           id = Poker.addPlayer(game, msg.id, msg.name, here).id;
           seen.set(id, Date.now());
@@ -98,6 +102,8 @@
       else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
+      if (p.pending) seat.append(el('div', 'muted', '+' + p.pending + ' after this hand'));
+      seat.append(el('div', 'give', 'Give chips'));
       seat.onclick = () => openSeat(p.seat);
       return seat;
     }));
@@ -108,14 +114,15 @@
     selected = seat;
     $('seatName').textContent = p.name;
     $('foldFor').hidden = !(Poker.betting(game) && p.inHand && !p.folded);
-    $('topUp').hidden = Poker.betting(game) && p.inHand;
+    $('giveAmount').value = game.settings.startChips;
+    $('giveNote').textContent = Poker.betting(game) && p.inHand ? 'They are in this hand, so the chips arrive when it ends.' : '';
     $('seatDialog').returnValue = 'cancel';
     $('seatDialog').showModal();
   }
   $('seatDialog').addEventListener('close', () => {
     const what = $('seatDialog').returnValue;
     if (what === 'fold') Poker.forceFold(game, selected);
-    else if (what === 'chips') Poker.addChips(game, selected, game.settings.startChips);
+    else if (what === 'chips') { if (!Poker.addChips(game, selected, Math.min(1000000, Number($('giveAmount').value)))) return; }
     else if (what === 'remove') {
       const p = game.players.find(x => x.seat === selected);
       const conn = p && conns.get(p.id);
@@ -135,6 +142,7 @@
     applySettings($('setupChips').value, $('setupSb').value, $('setupBb').value);
     update();
   });
+  $('giveAmount').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('seatDialog').close('chips'); } });
   $('openSettings').onclick = () => {
     for (const k of ['startChips', 'sb', 'bb']) $(k).value = game.settings[k];
     $('settings').returnValue = 'cancel';
