@@ -13,6 +13,8 @@ Add the iPad icon before the first game: the icon and Safari keep separate score
 
 Tap a player's box on the iPad to fold for them, add chips or remove them.
 
+Tap How to play on either screen for an illustrated guide.
+
 ## How it works
 Static files only. The iPad runs the game (`engine.js`) and phones connect to it with WebRTC via PeerJS;
 the public PeerJS server only introduces the devices. Each phone is sent only its own cards.

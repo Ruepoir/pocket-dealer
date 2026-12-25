@@ -18,6 +18,7 @@
   <label>Table code <input id="room" maxlength="6" autocapitalize="characters" autocomplete="off" required></label>
   <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
   <button class="primary">Join table</button>
+  <button type="button" class="small" data-help>How to play</button>
   <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen, and join from the icon.</p>
   <div id="joinError" class="error"></div>
 </form>
@@ -36,10 +37,11 @@
     </div>
     <div class="row"><button id="fold" class="danger">Fold</button><button id="call">Check</button><button id="raise" class="primary">Raise</button></div>
   </div>
-  <button id="leave" class="small">Leave table</button>
+  <div class="row"><button type="button" class="small" data-help>How to play</button><button id="leave" class="small">Leave table</button></div>
 </div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="common.js"></script>
 <script src="play.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>
