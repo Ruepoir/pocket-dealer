@@ -165,5 +165,6 @@
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
   setInterval(() => { if (presence() !== shown) render(); }, 2000);
 
+  save(); // keeps the same table code next time, even if nobody has joined yet
   showJoin(); render(); connect(); keepAwake();
 })();
