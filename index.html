@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b3d2a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<title>Pocket Dealer</title>
+</head>
+<body class="table">
+<header>
+  <strong>Pocket Dealer</strong>
+  <span id="status">Connecting…</span>
+  <button id="openSettings" class="small">Table settings</button>
+</header>
+<main>
+  <section id="join">
+    <div id="qr"></div>
+    <div><div class="muted">Scan to join, or enter code</div><div id="code"></div><div class="muted" id="link"></div></div>
+  </section>
+  <section id="felt">
+    <div id="pot"></div>
+    <div id="board" class="cards"></div>
+    <div id="message"></div>
+    <button id="deal" class="primary">Deal</button>
+  </section>
+  <section id="seats"></section>
+</main>
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Table settings</h2>
+    <label>Starting chips <input id="startChips" type="number" inputmode="numeric" min="10"></label>
+    <label>Small blind <input id="sb" type="number" inputmode="numeric" min="1"></label>
+    <label>Big blind <input id="bb" type="number" inputmode="numeric" min="2"></label>
+    <p class="muted">Blinds change from the next hand. Starting chips apply to players who join from now on.</p>
+    <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><button value="reset" class="danger">New game</button></div>
+  </form>
+</dialog>
+<dialog id="seatDialog">
+  <form method="dialog">
+    <h2 id="seatName"></h2>
+    <div class="row">
+      <button value="fold" id="foldFor">Fold for them</button>
+      <button value="chips" id="topUp">Add starting chips</button>
+      <button value="remove" class="danger">Remove player</button>
+      <button value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="engine.js"></script>
+<script src="common.js"></script>
+<script src="table.js"></script>
+</body>
+</html>

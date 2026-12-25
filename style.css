@@ -1,0 +1,61 @@
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 17px/1.35 -apple-system, system-ui, sans-serif; background: #0b2a1e; color: #f4f1e8;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button, input { font: inherit; }
+input { -webkit-user-select: text; user-select: text; padding: 10px; border-radius: 10px; border: 0; width: 100%; }
+button { border: 0; border-radius: 12px; padding: 14px 20px; background: #e9e5d8; color: #17231d; font-weight: 600; touch-action: manipulation; }
+button.primary { background: #f2c14e; }
+button.danger { background: #c4533f; color: #fff; }
+button.small { padding: 8px 14px; font-size: 14px; }
+button:disabled { opacity: .4; }
+header { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.muted { opacity: .7; font-size: 14px; min-height: 1.3em; }
+.error { color: #ffb4a6; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > button { flex: 1; }
+label { display: block; margin: 12px 0; }
+dialog { border: 0; border-radius: 18px; background: #14402e; color: inherit; width: min(420px, 92vw); }
+dialog::backdrop { background: #0009; }
+
+.cards { display: flex; gap: 8px; justify-content: center; }
+.card { width: var(--w, 84px); height: calc(var(--w, 84px) * 1.4); border-radius: 9px; background: #fbfaf6; color: #17231d;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.card.red { color: #c0272d; }
+.card .rank { font-size: calc(var(--w, 84px) * .42); line-height: 1; }
+.card .suit { font-size: calc(var(--w, 84px) * .48); line-height: 1.1; }
+.card.back { background: repeating-linear-gradient(45deg, #8d2438 0 6px, #a92f46 6px 12px); border: 3px solid #fbfaf6; }
+.card.empty { background: transparent; border: 2px dashed #ffffff40; }
+.small-cards { --w: 44px; gap: 5px; }
+
+.table main { max-width: 1100px; margin: 0 auto; padding: 0 16px 24px; }
+#join { display: flex; gap: 24px; align-items: center; justify-content: center; text-align: center; }
+#join img { width: 200px; height: 200px; border-radius: 12px; display: block; }
+#join.compact img { width: 96px; height: 96px; }
+#join.compact #code { font-size: 26px; }
+#code { font-size: 48px; font-weight: 800; letter-spacing: .12em; }
+#felt { text-align: center; margin: 18px 0; padding: 26px 12px; border-radius: 200px; background: #12623f; border: 12px solid #5b3a22; }
+#felt .cards { --w: clamp(50px, 10vw, 100px); }
+#felt #pot { font-size: 30px; font-weight: 800; min-height: 42px; }
+#message { font-size: 22px; margin: 14px 0; min-height: 30px; }
+#seats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.seat { background: #14402e; color: inherit; border: 3px solid transparent; text-align: center; font-weight: 400; }
+.seat .name { font-weight: 700; font-size: 20px; }
+.seat .stack { color: #f2c14e; font-weight: 700; }
+.seat .cards { min-height: 62px; margin: 6px 0; }
+.seat.turn { border-color: #f2c14e; background: #1d5a40; }
+.seat.folded, .seat.offline { opacity: .5; }
+.button-chip { display: inline-block; margin-left: 8px; width: 22px; height: 22px; border-radius: 50%; background: #fbfaf6; color: #17231d; font-size: 13px; line-height: 22px; }
+
+.player { max-width: 480px; margin: 0 auto; text-align: center; }
+.player.my-turn { background: #17472f; }
+#joinForm { padding: 40px 24px; }
+#chips { color: #f2c14e; font-weight: 800; font-size: 20px; }
+.player #status { font-size: 20px; font-weight: 700; min-height: 54px; padding: 0 12px; }
+.player #pot { min-height: 24px; margin: 8px 0 16px; }
+#hole { --w: 112px; margin-top: 8px; }
+#peek { margin: 12px; width: calc(100% - 24px); touch-action: none; }
+#actions { padding: 0 12px; }
+#slider { padding: 0; margin: 10px 0; height: 32px; }
+#raiseBox { margin-bottom: 10px; }
+#leave { margin: 24px 0; background: transparent; color: inherit; opacity: .6; }
