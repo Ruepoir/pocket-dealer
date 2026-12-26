@@ -177,7 +177,7 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .seat { background: #0e4a30; padding: 10px; }
 #felt .small-cards { --w: 52px; }
 /* A sideways iPad is short, so everything closes up to keep the whole table on screen. */
-@media (orientation: landscape) and (max-height: 900px) {
+@media (orientation: landscape) and (max-height: 1000px) {
   .table header { padding: 6px 16px; }
   #join.compact img { width: 64px; height: 64px; }
   #join.compact .muted { display: none; }
@@ -303,7 +303,7 @@ dialog h2 { text-align: center; margin: 6px 0 14px; }
 .tray button.small { flex: none; background: #e9e5d8; }
 
 /* iPad on its side: keep the Deal button and the seats on one screen */
-@media (orientation: landscape) and (max-height: 900px) {
+@media (orientation: landscape) and (max-height: 1000px) {
   #join:not(.compact) img { width: 124px; height: 124px; }
   #join:not(.compact) #code { font-size: 36px; }
   #setup label { margin-top: 4px; display: flex; gap: 6px; align-items: center; max-width: 210px; }
@@ -315,4 +315,9 @@ dialog h2 { text-align: center; margin: 6px 0 14px; }
   .seat .give { margin-top: 0; padding: 2px 14px; }
   #felt .seat .cards { --w: 38px; }
 }
-@media (orientation: landscape) and (max-height: 900px) { #felt { margin: 4px 0; padding-top: 4px; padding-bottom: 4px; } #offers:empty { display: none; } main { padding-bottom: 0; margin-bottom: 0; } }
+@media (orientation: landscape) and (max-height: 1000px) { #felt { margin: 4px 0; padding-top: 4px; padding-bottom: 4px; } #offers:empty { display: none; } main { padding-bottom: 0; margin-bottom: 0; } }
+/* keep the seats inside the table's rounded edge */
+#felt { border-radius: 48px; padding-left: 26px; padding-right: 26px; padding-bottom: 22px; }
+@media (orientation: landscape) and (max-height: 1000px) { #felt { padding-bottom: 18px; } }
+@media (max-width: 600px) { #felt { padding-left: 14px; padding-right: 14px; } }
+@media (orientation: landscape) { #seats { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); } .seat .name { font-size: 17px; overflow-wrap: anywhere; } }
