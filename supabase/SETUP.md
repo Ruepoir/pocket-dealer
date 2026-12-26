@@ -1,0 +1,17 @@
+# Setting up the family bank (once)
+
+1. At https://supabase.com make a free account and a new project. Pick a database password and keep it to yourself;
+   the app never needs it.
+2. In the project open **SQL Editor**, paste all of `supabase/schema.sql` and press **Run**.
+3. In a new query, run this with your own values. The house code is what the family types to sign in, and the PIN
+   must be 4 digits:
+
+       select setup_house('CODE', 'Dealer name', '0000');
+
+4. Press **Connect** at the top of the project (or Project Settings > API Keys) and copy the **Project URL** and the
+   **publishable key** (it starts `sb_publishable_`). Those two go in `bank-config.js` and are safe to publish.
+   Never share the **secret** key, the database password or a PIN.
+
+## If the app says the bank can't be reached
+Supabase pauses a free project that has had very little use for 7 days. Open the Supabase dashboard and restore
+the project; chips and accounts are kept.
