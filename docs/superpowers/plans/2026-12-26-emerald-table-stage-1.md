@@ -50,7 +50,7 @@ pgcrypto, `node --test`, PGlite and Playwright for tests only.
 | `setup_house(p_code, p_dealer_name, p_dealer_pin)` | `{ok}`; not executable by `anon` |
 | `join_house(p_code, p_name, p_pin)` | `{token, name, role}`; creates a player on first use of a name |
 | `me(p_token)` | `{name, role, balance, available}` |
-| `history(p_token, p_limit)` | `{rows:[{at, delta, balance, reason}]}` |
+| `history(p_token, p_limit)` | `{rows:[{at, name, delta, balance, reason}]}`: your own changes, plus everyone's top ups and penalties |
 | `leaderboard(p_token)` | `{rows:[{person, name, balance}]}` players only, richest first |
 | `reset_pin(p_token, p_person, p_pin)` | `{ok}`; dealer only, also clears the lock |
 | `open_table(p_token, p_table)` | `{table}`; `p_table` null starts a new one and releases all other seats of the house |
@@ -79,6 +79,7 @@ test('a new table releases seats without moving chips', async () => { assert.dee
 test('sitting twice keeps one seat', async () => { /* sit twice */ assert.equal((await db.sql('select * from seats')).length, 1); });
 test('five wrong PINs lock the name', async () => { /* 5 x bad_pin */ assert.equal((await join('Asha', '1111')).error, 'locked'); });
 test('a penalty stops at zero', async () => { const r = await adjust(a, -5000); assert.deepEqual([r.applied, r.balance], [-1000, 0]); });
+test('everyone sees top ups and penalties', async () => { /* adjust Asha, then Ben's history has that row with name 'Asha' */ });
 test('players cannot use dealer functions', async () => assert.equal((await db.rpc('adjust', {p_token: asha, p_person: a, p_amount: 100})).error, 'not_dealer'));
 test('anon cannot read tables or set up a house', async () => { /* set role anon: select from people returns no rows or is denied; setup_house is denied */ });
 ```
