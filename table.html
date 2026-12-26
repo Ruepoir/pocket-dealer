@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <title>Pocket Dealer</title>
 </head>
 <body class="table">
@@ -47,6 +47,11 @@
     <label>Starting chips <input id="startChips" type="number" inputmode="numeric" min="10"></label>
     <label>Small blind <input id="sb" type="number" inputmode="numeric" min="1"></label>
     <label>Big blind <input id="bb" type="number" inputmode="numeric" min="2"></label>
+    <label>Blinds double <select id="blindsEvery"><option value="0">Never</option><option value="5">Every 5 hands</option><option value="10">Every 10 hands</option></select></label>
+    <label>Turn timer <select id="timer"><option value="0">Off</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+    <label class="switch">Allow hints <input id="hints" type="checkbox"></label>
+    <label class="switch">Show pot chips <input id="showChips" type="checkbox"></label>
+    <label class="switch">Top up players who run out <input id="topUp" type="checkbox"></label>
     <p class="muted">Blinds change from the next hand. Starting chips apply to anyone who has not finished a hand yet.</p>
     <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><button value="reset" class="danger">Reset scores</button></div>
   </form>
@@ -73,11 +78,11 @@
     </div>
   </form>
 </dialog>
-<script src="vendor/peerjs.min.js?v=6"></script>
-<script src="vendor/qrcode.js?v=6"></script>
-<script src="engine.js?v=6"></script>
-<script src="common.js?v=6"></script>
-<script src="bot.js?v=6"></script>
-<script src="table.js?v=6"></script>
+<script src="vendor/peerjs.min.js?v=7"></script>
+<script src="vendor/qrcode.js?v=7"></script>
+<script src="engine.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script src="bot.js?v=7"></script>
+<script src="table.js?v=7"></script>
 </body>
 </html>

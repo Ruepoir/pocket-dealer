@@ -1,6 +1,6 @@
 /* A private table inside the player's own device: you against computer players. No network needed. */
 function createSolo(count, name, emit) {
-  const game = Poker.createGame();
+  const game = Poker.createGame({ hints: true });
   const me = Poker.addPlayer(game, 'me', name);
   const saved = (store.get('pd-solo') || {}).chips;
   if (saved >= game.settings.bb) me.chips = game.bank['n:' + me.name.toLowerCase()].chips = saved;

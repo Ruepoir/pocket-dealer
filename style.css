@@ -226,7 +226,7 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .solo #game > .row:last-of-type { margin: 4px 0; }
 
 /* A player's own screen has no table on it: the cards on the table and the other players are on the dealer's iPad. */
-body:not(.solo) #board, body:not(.solo) #pot, body:not(.solo) #tableStatus { display: none; }
+.player:not(.solo) #board, .player:not(.solo) #pot, .player:not(.solo) #tableStatus { display: none; }
 /* Practising alone there is no iPad, so the player switches between the two. */
 #views { padding: 0 12px; margin: 2px 0 6px; }
 #views[hidden] { display: none; }
@@ -238,3 +238,32 @@ body:not(.solo) #board, body:not(.solo) #pot, body:not(.solo) #tableStatus { dis
 .solo.v-table #board { --w: 56px; margin: 6px 0; }
 .solo.v-table .opp .cards { --w: 30px; min-height: 42px; }
 .solo.v-table .opp .card .rank, .solo.v-table .opp .card .suit { font-size: 14px; }
+
+/* Table setup, chip betting and hints */
+select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 0; }
+dialog { max-height: 92vh; overflow-y: auto; }
+#setupForm label:not(.switch), #settings label:not(.switch) { display: block; margin: 8px 0; }
+#setupForm input:not([type=checkbox]), #setupForm select, #settings select { display: block; width: 100%; box-sizing: border-box; }
+#setupForm input:not([type=checkbox]) { padding: 8px 10px; border-radius: 10px; border: 0; }
+.pair { display: flex; gap: 10px; }
+.pair label { flex: 1; min-width: 0; }
+#potChips .stacks { gap: 4px; flex-wrap: nowrap; }
+.chips-on #potChips { min-height: 58px; align-items: flex-end; }
+#pickSum strong { font-size: 30px; color: #f2c14e; }
+#pickChips { display: flex; justify-content: center; gap: 4px; margin: 6px 0; }
+#pickChips button { background: none; padding: 4px; min-width: 0; }
+#pickChips .chip { width: 46px; height: 46px; font-size: 13px; }
+#picker .wide { margin: 8px 0 0; }
+#picker[hidden], #mainActions[hidden], #hint[hidden], #hintToggle[hidden] { display: none; }
+#hint { margin: 6px 12px; padding: 8px 12px; border-radius: 12px; background: #0b3424; border: 1px solid #f2c14e88; font-size: 14px; text-align: left; }
+.picking #hint { display: none; }
+.picking #hole { --w: 72px; }
+.solo.picking #hole { --w: 56px; }
+.solo.picking #peek, .solo.picking #stacks { display: none; }
+.front { min-height: 74px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; margin-bottom: 4px; }
+.front .stacks { gap: 3px; flex-wrap: nowrap; }
+.front .pile .chip { width: 26px; height: 15px; font-size: 9px; }
+.front .pile .chip:not(:last-child) { margin-top: -12px; }
+.front .pile .chip:last-child span { font-size: 9px; }
+.front .count { font-size: 10px; margin-top: 1px; }
+.action { margin-top: 3px; padding: 1px 10px; border-radius: 10px; background: #f2c14e; color: #17231d; font-weight: 700; font-size: 14px; }

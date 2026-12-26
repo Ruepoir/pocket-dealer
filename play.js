@@ -10,6 +10,7 @@
   const solo = count >= 3 && count <= 6 ? count : 0; // practising against computer players
   const name = account.name, room = query || (store.get('pd-last') || {}).room;
   if (!room && !solo) return location.replace('index.html');
+  let picked = 0, hintCache = { key: '' }, deadline = 0;
   let peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0, before = null, leaving = false;
 
   function join() {
@@ -62,6 +63,7 @@
     clearTimeout(timer);
     const wasMine = view && view.turnSeat === view.you.seat;
     view = msg.view;
+    deadline = msg.left ? Date.now() + msg.left * 1000 : 0;
     $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
     const mine = view.players.find(p => p.seat === view.you.seat);
     if (!solo) { // practice chips are kept apart from the dealer's
@@ -69,6 +71,7 @@
       store.set('pd-last', { room });
     } else $('dealerName').textContent = 'Practice against AI';
     $('waiting').hidden = true; $('game').hidden = false;
+    askAboutHints();
     render();
     if (!wasMine && view.you.options && navigator.vibrate) navigator.vibrate(200);
   }
@@ -125,14 +128,14 @@
     if (dealt && view.you.cards.length) { sound('card'); sound('card', 260); }
     if (solo) renderOpponents();
     $('actions').hidden = !o;
-    if (!o) return;
-    if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); }
+    showHint();
+    if (!o) return openPicker(false);
+    if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); openPicker(false); }
     $('call').textContent = o.canCheck ? 'Check' : 'Call ' + o.toCall;
-    $('raise').hidden = $('raiseBox').hidden = !o.canRaise;
-    const s = $('slider');
-    s.min = o.minTo; s.max = o.maxTo; s.step = 1; s.value = o.minTo;
-    label();
+    $('raise').hidden = !o.canRaise;
+    $('raise').textContent = view.currentBet ? 'Raise' : 'Bet';
   }
+
   function renderOpponents() {
     const playing = !!turnOn();
     $('opponents').replaceChildren(...view.players.filter(p => p.seat !== view.you.seat).map(p => {
@@ -150,11 +153,69 @@
     $('next').textContent = view.handNo ? 'Deal next hand' : 'Deal';
   }
   const turnOn = () => view.turnSeat !== null;
-  function label() {
-    const o = view.you.options, n = Number($('slider').value);
-    $('raise').textContent = n >= o.maxTo ? 'All in ' + n : (view.currentBet ? 'Raise to ' : 'Bet ') + n;
+  /* Betting is done by putting chips forward, one tap at a time. */
+  const limits = () => {
+    const o = view.you.options, mine = myself();
+    return { min: o.minTo - mine.bet, max: o.maxTo - mine.bet, bet: mine.bet };
+  };
+  function openPicker(open) {
+    picked = 0;
+    $('picker').hidden = !open;
+    $('mainActions').hidden = open;
+    document.body.classList.toggle('picking', open);
+    if (open) drawPicker();
   }
-  function setRaise(n) { const o = view.you.options; $('slider').value = Math.max(o.minTo, Math.min(o.maxTo, n)); label(); }
+  function drawPicker() {
+    const { min, max, bet } = limits();
+    $('pickSum').replaceChildren(el('strong', '', String(picked)),
+      el('span', 'muted', picked < min && picked < max ? ' put in at least ' + min : ' chips going in'));
+    $('pickChips').replaceChildren(...DENOMS.map(v => {
+      const b = el('button', 'pick');
+      b.type = 'button'; b.disabled = picked + v > max; b.setAttribute('aria-label', 'Add ' + v);
+      b.append(chipEl(v));
+      b.onclick = () => { picked += v; sound('chip'); drawPicker(); };
+      return b;
+    }));
+    const ok = picked > 0 && (picked >= min || picked === max);
+    $('confirmPick').disabled = !ok;
+    $('confirmPick').textContent = !ok ? 'Put in chips' : picked === max ? 'All in ' + picked
+      : (view.currentBet ? 'Raise to ' : 'Bet ') + (bet + picked);
+  }
+
+  /* Hints are offered only if the dealer allows them, and each player says yes or no for themselves. */
+  const hintRoom = () => solo ? 'solo' : room;
+  const hintChoice = () => { const c = store.get('pd-hints'); return c && c.room === hintRoom() ? c.on : null; };
+  function chooseHints(on) {
+    store.set('pd-hints', { room: hintRoom(), on });
+    if ($('hintAsk').open) $('hintAsk').close();
+    if (view) { showToggle(); showHint(); }
+  }
+  function showToggle() {
+    $('hintToggle').hidden = !view.settings.hints;
+    $('hintToggle').textContent = hintChoice() ? 'Hints: on' : 'Hints: off';
+  }
+  function askAboutHints() {
+    showToggle();
+    if (view.settings.hints && hintChoice() === null && !$('hintAsk').open) $('hintAsk').showModal();
+    if (!view.settings.hints && $('hintAsk').open) $('hintAsk').close();
+  }
+  function showHint() {
+    const on = view.settings.hints && hintChoice() && view.you.options;
+    $('hint').hidden = !on;
+    if (!on) return;
+    const key = [view.handNo, view.phase, view.currentBet, view.pot].join();
+    if (hintCache.key !== key) hintCache = { key, hint: Hints.hint(view) };
+    const h = hintCache.hint;
+    $('hint').replaceChildren(el('strong', '', 'Your hand is ' + h.strength + ': ' + h.reason + '.'), el('div', '', 'Suggestion: ' + h.suggestion));
+  }
+  $('hintYes').onclick = () => chooseHints(true);
+  $('hintNo').onclick = () => chooseHints(false);
+  $('hintAsk').addEventListener('cancel', () => chooseHints(false));
+  $('hintToggle').onclick = () => chooseHints(!hintChoice());
+  setInterval(() => {
+    if (!view || !deadline || !view.you.options) return;
+    $('status').textContent = 'Your turn · ' + Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + 's';
+  }, 500);
 
   function act(action, amount) {
     if (!conn || !conn.open) return;
@@ -167,13 +228,13 @@
     if (Date.now() - heard > 12000) { heard = Date.now(); join(); }
     else conn.send({ type: 'ping' });
   }, 3000);
-  $('slider').oninput = label;
-  $('minBtn').onclick = () => setRaise(view.you.options.minTo);
-  $('potBtn').onclick = () => setRaise(view.currentBet + view.pot + view.you.options.toCall);
-  $('allBtn').onclick = () => setRaise(view.you.options.maxTo);
   $('fold').onclick = () => act('fold');
   $('call').onclick = () => act(view.you.options.canCheck ? 'check' : 'call');
-  $('raise').onclick = () => act('raise', Number($('slider').value));
+  $('raise').onclick = () => openPicker(true);
+  $('backPick').onclick = () => openPicker(false);
+  $('clearPick').onclick = () => { picked = 0; drawPicker(); };
+  $('allBtn').onclick = () => { picked = limits().max; drawPicker(); };
+  $('confirmPick').onclick = () => { const to = limits().bet + picked; openPicker(false); act('raise', to); };
 
   const peek = on => { if (on === peeking) return; peeking = on; if (view) renderCards('turn-over'); };
   $('peek').addEventListener('pointerdown', e => { e.preventDefault(); peek(true); });

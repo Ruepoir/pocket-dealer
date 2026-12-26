@@ -12,6 +12,11 @@ Chips are kept by the dealer against each name. The dealer does not play; tap a 
 or remove them. Players have an interactive tutorial on their home screen. Everyone needs internet, and the
 iPad screen must stay on.
 
+## Table setup
+Open table asks how the game should run: keep saved chips or start fresh, starting chips, blinds (and whether they
+double), turn timer, AI players, hints, pot chips on or off, and automatic top-ups. Table settings changes most
+of these later. If hints are allowed, each player chooses whether to see them.
+
 ## Playing with AI
 Tap **Play with AI** on the home screen and pick 3 to 6 computer players. On a player's device this is a solo practice
 game with its own chips, with a switch between your hand and the table. On the dealer's iPad it seats them at the table, where people can still join (8 seats in all);

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="player.webmanifest">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <title>Pocket Dealer: your hand</title>
 </head>
 <body class="player">
@@ -33,21 +33,30 @@
   <div id="handName" class="muted"></div>
   <button id="peek">Hold to see your cards</button>
   <button id="next" class="primary wide" hidden>Deal</button>
+  <div id="hint" hidden></div>
   <div id="actions">
-    <div id="raiseBox">
-      <input id="slider" type="range" aria-label="Bet size">
-      <div class="row"><button id="minBtn" class="small">Min</button><button id="potBtn" class="small">Pot</button><button id="allBtn" class="small">All in</button></div>
+    <div id="picker" hidden>
+      <div id="pickSum"></div>
+      <div id="pickChips"></div>
+      <div class="row"><button id="clearPick" class="small">Clear</button><button id="allBtn" class="small">All in</button><button id="backPick" class="small">Back</button></div>
+      <button id="confirmPick" class="primary wide">Put in chips</button>
     </div>
-    <div class="row"><button id="fold" class="danger">Fold</button><button id="call">Check</button><button id="raise" class="primary">Raise</button></div>
+    <div class="row" id="mainActions"><button id="fold" class="danger">Fold</button><button id="call">Check</button><button id="raise" class="primary">Bet</button></div>
   </div>
-  <div class="row"><button type="button" class="small" data-help>How to play</button><button id="leave" class="small">Leave table</button></div>
+  <div class="row"><button type="button" class="small" data-help>How to play</button><button type="button" id="hintToggle" class="small" hidden>Hints</button><button id="leave" class="small">Leave table</button></div>
 </div>
-<script src="vendor/peerjs.min.js?v=6"></script>
-<script src="engine.js?v=6"></script>
-<script src="common.js?v=6"></script>
-<script src="bot.js?v=6"></script>
-<script src="solo.js?v=6"></script>
-<script src="play.js?v=6"></script>
-<script src="tutorial.js?v=6"></script>
+<dialog id="hintAsk">
+  <h2>Would you like hints?</h2>
+  <p class="muted">On your turn you get a short read of your hand and a suggestion. Only you see it.</p>
+  <div class="row"><button id="hintYes" class="primary">Yes, show hints</button><button id="hintNo">No thanks</button></div>
+</dialog>
+<script src="vendor/peerjs.min.js?v=7"></script>
+<script src="engine.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script src="bot.js?v=7"></script>
+<script src="hints.js?v=7"></script>
+<script src="solo.js?v=7"></script>
+<script src="play.js?v=7"></script>
+<script src="tutorial.js?v=7"></script>
 </body>
 </html>

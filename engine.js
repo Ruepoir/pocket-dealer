@@ -54,7 +54,7 @@
 
   function createGame(settings) {
     return {
-      settings: Object.assign({ startChips: 1000, sb: 5, bb: 10 }, settings),
+      settings: Object.assign({ startChips: 1000, sb: 5, bb: 10, hints: false, showChips: true, timer: 0, blindsEvery: 0, topUp: false }, settings),
       players: [], phase: 'lobby', board: [], deck: [], dealerSeat: -1, turnSeat: null,
       currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {},
     };
@@ -137,6 +137,7 @@
   function startHand(g, deck) {
     if (betting(g)) throw new Error('A hand is already running');
     g.players = g.players.filter(p => !p.leaving);
+    if (g.settings.topUp) for (const p of g.players) if (p.chips < g.settings.bb) addChips(g, p.seat, g.settings.startChips);
     const playing = g.players.filter(p => p.chips > 0);
     if (playing.length < 2) throw new Error('Need at least 2 players with chips');
     for (const p of g.players) {
@@ -144,6 +145,8 @@
       p.inHand = p.chips > 0;
     }
     const inHand = p => p.inHand;
+    const every = g.settings.blindsEvery;
+    if (every && g.handNo && g.handNo % every === 0) { g.settings.sb *= 2; g.settings.bb *= 2; }
     g.deck = deck ? deck.slice() : newDeck();
     g.board = []; g.results = null; g.handNo++; g.phase = 'preflop';
     g.dealerSeat = nextAfter(g, g.dealerSeat, inHand).seat;
@@ -286,7 +289,7 @@
     return {
       phase: g.phase, board: g.board.slice(), pot: total, currentBet: g.currentBet, turnSeat: g.turnSeat,
       dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo, settings: g.settings,
-      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, bet: p.bet, last: p.last,
+      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, bet: p.bet, total: p.total, last: p.last,
         inHand: p.inHand, folded: p.folded, allIn: p.allIn,
         cards: reveal && p.inHand && !p.folded ? p.cards.slice() : null })),
       you: me ? { seat: me.seat, cards: me.cards.slice(), options: options(g, seat),

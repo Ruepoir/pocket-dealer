@@ -7,11 +7,24 @@
   if (!opened) return location.replace('index.html'); // a fresh launch starts at Home
   const dealer = account.name;
   applyPrefs();
+  const LINGER = 2500; // how long a move stays in front of the player before the chips join the pot
+  const moves = new Map(); // seat -> { amount, text, timer }
   let before = null; // last drawn state, so only changes are animated
   $('dealerName').textContent = 'Dealer: ' + dealer;
   const saved = store.get('pd-table') || {};
   const room = saved.room || randomCode(6);
   let game = saved.game || Poker.createGame();
+  game.settings = Object.assign(Poker.createGame().settings, game.settings);
+  let setup = null; // chosen on the home screen just now
+  try {
+    if (sessionStorage.getItem('pd-new')) { setup = store.get('pd-setup'); sessionStorage.removeItem('pd-new'); }
+  } catch (e) { /* private mode */ }
+  if (setup) {
+    if (setup.fresh) game = Poker.createGame(game.settings); // same table code, empty books
+    for (const k of ['sb', 'bb', 'blindsEvery', 'timer', 'hints', 'showChips', 'topUp']) game.settings[k] = setup[k];
+    Poker.setStartChips(game, setup.startChips);
+  }
+  let clockKey = '', deadline = 0;
   const conns = new Map(); // player id -> open connection
   const seen = new Map(); // player id -> time last heard from
   const here = id => Bot.isBot(id) || conns.has(id) && conns.get(id).open && Date.now() - seen.get(id) < 10000;
@@ -22,10 +35,24 @@
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
-    if (conn && conn.open && p) conn.send({ type: 'state', dealer, view: Poker.view(game, p.seat) });
+    if (conn && conn.open && p) conn.send({ type: 'state', dealer, view: Poker.view(game, p.seat), left: game.turnSeat === p.seat ? secondsLeft() : 0 });
   }
   let botTimer = null;
-  function update() { save(); render(); conns.forEach((c, id) => send(id)); runBots(); }
+  function update() { save(); armClock(); render(); conns.forEach((c, id) => send(id)); runBots(); }
+  const secondsLeft = () => deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0;
+  /* One countdown per decision. When it runs out the player checks if that is free, and folds if not. */
+  function armClock() {
+    const key = [game.handNo, game.phase, game.turnSeat, game.currentBet].join();
+    if (!Poker.betting(game) || !game.settings.timer || Bot.botToAct(game)) { clockKey = ''; deadline = 0; return; }
+    if (key !== clockKey) { clockKey = key; deadline = Date.now() + game.settings.timer * 1000; }
+  }
+  setInterval(() => {
+    if (!deadline) return;
+    const o = Poker.options(game, game.turnSeat);
+    if (o && Date.now() >= deadline) { Poker.act(game, game.turnSeat, o.canCheck ? 'check' : 'fold'); return update(); }
+    const turn = game.players.find(p => p.seat === game.turnSeat);
+    if (turn) $('message').textContent = turn.name + "'s turn · " + secondsLeft() + 's';
+  }, 500);
   function runBots() {
     clearTimeout(botTimer);
     if (Bot.botToAct(game)) botTimer = setTimeout(() => { Bot.playTurn(game); update(); }, 1100);
@@ -92,20 +119,55 @@
     $('link').textContent = url.replace(/^https?:\/\//, '').split('?')[0];
   }
 
+  /* Notes what each player has just done, comparing with the last thing drawn. */
+  function noteMoves(v, old, dealt) {
+    if (dealt) { moves.forEach(m => clearTimeout(m.timer)); moves.clear(); }
+    for (const p of v.players) {
+      const was = old.players.find(x => x.seat === p.seat);
+      const paid = dealt ? p.total : was ? p.total - was.total : 0;
+      let text = '';
+      if (paid > 0) text = dealt ? p.last : p.allIn ? 'All in' : was.bet + paid <= old.currentBet ? 'Call' : old.currentBet ? 'Raise' : 'Bet';
+      else if (was && !dealt && p.folded && !was.folded) text = 'Fold';
+      else if (was && !dealt && old.turnSeat === p.seat && (v.turnSeat !== p.seat || v.phase !== old.phase)) text = 'Check';
+      if (!text) continue;
+      if (moves.has(p.seat)) { clearTimeout(moves.get(p.seat).timer); toPot(p.seat); } // their last chips go in first
+      const move = { amount: Math.max(0, paid), text };
+      move.timer = setTimeout(() => collect(p.seat), LINGER);
+      moves.set(p.seat, move);
+      if (paid > 0) sound('chip');
+    }
+  }
+  /* The chips leave the player's side of the table and join the pot. */
+  function collect(seat) { toPot(seat); render(); }
+  function toPot(seat) {
+    const move = moves.get(seat);
+    if (!move) return;
+    const from = $('seats').querySelector('[data-seat="' + seat + '"] .front');
+    moves.delete(seat);
+    if (move.amount && game.settings.showChips) breakChips(move.amount).slice(0, 4).forEach(([value], i) => fly(from, $('potChips'), chipEl(value), i * 70, 550));
+  }
+
   function render() {
     const v = Poker.view(game, null), playing = Poker.betting(game);
-    const old = before || { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players };
+    const old = before || { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players, currentBet: v.currentBet, turnSeat: v.turnSeat };
     const dealt = v.handNo !== old.handNo;
     const fresh = dealt ? 0 : old.board; // board cards already on screen
     const ended = v.phase === 'showdown' && (old.phase !== 'showdown' || dealt);
-    before = { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players };
-    $('pot').textContent = playing ? 'Pot ' + v.pot : '';
+    before = { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players, currentBet: v.currentBet, turnSeat: v.turnSeat };
+    noteMoves(v, old, dealt);
+    const chipsOn = v.settings.showChips;
+    // The pot holds only what has arrived: chips still in front of a player are added when they get there.
+    const waiting = [...moves.values()].reduce((s, m) => s + m.amount, 0);
+    const potValue = v.players.reduce((s, p) => s + p.total, 0) - waiting;
+    const potOpen = playing || waiting > 0;
+    $('pot').textContent = potOpen ? 'Pot ' + potValue : '';
     $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
       const c = cardEl(v.board[i]);
       if (i >= fresh && v.board[i]) { enter(c, 'flip', (i - fresh) * 220); sound('card', (i - fresh) * 220); }
       return c;
     }));
-    $('potChips').replaceChildren(...(playing && v.pot ? [chipStacks(v.pot)] : []));
+    $('potChips').replaceChildren(...(chipsOn && potOpen && potValue ? [chipStacks(potValue)] : []));
+    $('felt').classList.toggle('chips-on', chipsOn);
     const turn = v.players.find(p => p.seat === v.turnSeat);
     const ready = v.players.filter(p => p.chips > 0).length;
     $('message').textContent = turn ? turn.name + "'s turn"
@@ -134,6 +196,12 @@
       if (dealt && playing) [...cards.children].forEach((c, i) => enter(c, 'arrive', (i * order.length + order.indexOf(order.find(x => x.seat === p.seat))) * 130 + 380));
       else if (ended && p.cards) [...cards.children].forEach((c, i) => enter(c, 'flip', i * 120));
       seat.dataset.seat = p.seat;
+      const front = el('div', 'front'), move = moves.get(p.seat);
+      if (move) {
+        if (chipsOn && move.amount) front.append(chipStacks(move.amount));
+        front.append(el('div', 'action', move.text + (move.amount ? ' ' + move.amount : '')));
+      }
+      seat.append(front);
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
       if (p.pending) seat.append(el('div', 'muted', '+' + p.pending + ' after this hand'));
@@ -150,14 +218,10 @@
         sound('card', delay);
       });
     }
-    for (const p of v.players) {
-      const was = old.players.find(x => x.seat === p.seat);
-      const paid = was ? was.chips - p.chips : 0;
-      if (paid > 0 && !ended) { for (let i = 0; i < 3; i++) fly(seatOf(p.seat), $('pot'), chipEl(breakChips(paid)[0][0]), i * 70); sound('chip'); }
-    }
     if (ended) {
-      sound('win', 300);
-      for (const r of v.results || []) for (let i = 0; i < 8; i++) fly($('pot'), seatOf(r.seat), chipEl(DENOMS[1 + i % 4]), 350 + i * 80, 600);
+      const wait = waiting ? LINGER + 300 : 0; // let the last bet reach the pot first
+      sound('win', 300 + wait);
+      for (const r of v.results || []) for (let i = 0; i < 8; i++) fly($('pot'), seatOf(r.seat), chipEl(DENOMS[1 + i % 4]), 350 + wait + i * 80, 600);
     }
   }
 
@@ -196,13 +260,19 @@
   });
   $('giveAmount').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('seatDialog').close('chips'); } });
   $('openSettings').onclick = () => {
-    for (const k of ['startChips', 'sb', 'bb']) $(k).value = game.settings[k];
+    for (const k of ['startChips', 'sb', 'bb', 'timer', 'blindsEvery']) $(k).value = game.settings[k];
+    for (const k of ['hints', 'showChips', 'topUp']) $(k).checked = game.settings[k];
     $('settings').returnValue = 'cancel';
     $('settings').showModal();
   };
   $('settings').addEventListener('close', () => {
     const what = $('settings').returnValue;
-    if (what === 'save') applySettings($('startChips').value, $('sb').value, $('bb').value);
+    if (what === 'save') {
+      applySettings($('startChips').value, $('sb').value, $('bb').value);
+      for (const k of ['timer', 'blindsEvery']) game.settings[k] = Number($(k).value);
+      for (const k of ['hints', 'showChips', 'topUp']) game.settings[k] = $(k).checked;
+      clockKey = '';
+    }
     else if (what === 'reset' && confirm('Reset all scores? Everyone goes back to the starting chips.')) {
       const fresh = Poker.createGame(game.settings);
       game.players.filter(p => !p.leaving).forEach(p => Poker.addPlayer(fresh, p.id, p.name));
@@ -226,10 +296,7 @@
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
   setInterval(() => { if (presence() !== shown) render(); }, 2000);
 
-  try { // chosen on the home screen with Play with AI
-    const want = Number(sessionStorage.getItem('pd-bots'));
-    if (want) { sessionStorage.removeItem('pd-bots'); setBots(want); }
-  } catch (e) { /* private mode */ }
+  if (setup) setBots(setup.bots);
   save(); // keeps the same table code next time, even if nobody has joined yet
-  showJoin(); render(); connect(); keepAwake(); runBots();
+  showJoin(); armClock(); render(); connect(); keepAwake(); runBots();
 })();

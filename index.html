@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <title>Pocket Dealer</title>
 </head>
 <body class="player home">
@@ -51,6 +51,24 @@
     <button id="closeJoin" class="small">Cancel</button>
   </dialog>
 
+  <dialog id="setupDialog">
+    <h2>Set up the table</h2>
+    <form id="setupForm">
+      <label>Chips <select name="fresh"><option value="">Carry on with saved chips</option><option value="1">Everyone starts fresh</option></select></label>
+      <label>Starting chips <input name="startChips" type="number" inputmode="numeric" min="10" required></label>
+      <div class="pair"><label>Small blind <input name="sb" type="number" inputmode="numeric" min="1" required></label>
+        <label>Big blind <input name="bb" type="number" inputmode="numeric" min="1" required></label></div>
+      <label>Blinds double <select name="blindsEvery"><option value="0">Never</option><option value="5">Every 5 hands</option><option value="10">Every 10 hands</option></select></label>
+      <label>Turn timer <select name="timer"><option value="0">Off</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+      <label>AI players <select name="bots"><option value="0">None</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label class="switch">Allow hints <input name="hints" type="checkbox"></label>
+      <label class="switch">Show pot chips <input name="showChips" type="checkbox"></label>
+      <label class="switch">Top up players who run out <input name="topUp" type="checkbox"></label>
+      <button class="primary wide">Create lobby</button>
+    </form>
+    <button id="closeSetup" class="small">Cancel</button>
+  </dialog>
+
   <dialog id="aiDialog">
     <h2>How many AI players?</h2>
     <div class="row" id="aiCounts"><button data-ai="3">3</button><button data-ai="4">4</button><button data-ai="5">5</button><button data-ai="6">6</button></div>
@@ -74,9 +92,9 @@
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=6"></script>
-<script src="common.js?v=6"></script>
-<script src="start.js?v=6"></script>
-<script src="tutorial.js?v=6"></script>
+<script src="vendor/jsQR.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script src="start.js?v=7"></script>
+<script src="tutorial.js?v=7"></script>
 </body>
 </html>

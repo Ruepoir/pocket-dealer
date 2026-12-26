@@ -34,19 +34,36 @@
     show();
   };
 
-  function openTable(bots) {
-    try {
-      sessionStorage.setItem('pd-open', '1');
-      if (bots) sessionStorage.setItem('pd-bots', bots); else sessionStorage.removeItem('pd-bots');
-    } catch (e) { /* private mode */ }
-    location.href = 'table.html';
+  /* The dealer chooses how the table runs before the lobby exists. */
+  function setUp(bots) {
+    const last = Object.assign({ startChips: 1000, sb: 5, bb: 10, blindsEvery: 0, timer: 0, bots: 0, hints: false, showChips: true, topUp: false },
+      store.get('pd-setup'));
+    if (bots !== undefined) last.bots = bots;
+    last.fresh = '';
+    for (const field of $('setupForm').elements) {
+      if (!field.name) continue;
+      if (field.type === 'checkbox') field.checked = !!last[field.name];
+      else field.value = String(last[field.name]);
+    }
+    $('setupDialog').showModal();
   }
-  $('openTable').onclick = () => openTable();
+  $('setupForm').onsubmit = e => {
+    e.preventDefault();
+    const f = $('setupForm').elements, setup = { fresh: !!f.fresh.value, bots: Number(f.bots.value) };
+    for (const k of ['startChips', 'sb', 'bb', 'blindsEvery', 'timer']) setup[k] = Math.floor(Number(f[k].value)) || 0;
+    for (const k of ['hints', 'showChips', 'topUp']) setup[k] = f[k].checked;
+    setup.sb = Math.max(1, setup.sb); setup.bb = Math.max(setup.sb, setup.bb); setup.startChips = Math.max(10, setup.startChips);
+    store.set('pd-setup', setup);
+    try { sessionStorage.setItem('pd-open', '1'); sessionStorage.setItem('pd-new', '1'); } catch (err) { /* private mode */ }
+    location.href = 'table.html';
+  };
+  $('closeSetup').onclick = () => $('setupDialog').close();
+  $('openTable').onclick = () => setUp();
   $('openAi').onclick = () => $('aiDialog').showModal();
   $('closeAi').onclick = () => $('aiDialog').close();
   for (const b of document.querySelectorAll('[data-ai]')) b.onclick = () => {
     $('aiDialog').close();
-    if (getAccount().role === 'dealer') openTable(b.dataset.ai);
+    if (getAccount().role === 'dealer') setUp(Number(b.dataset.ai));
     else location.href = 'play.html?solo=' + b.dataset.ai;
   };
   $('openJoin').onclick = () => { $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
