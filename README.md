@@ -3,17 +3,14 @@
 Texas Hold'em with the iPad as dealer and table, and each player's phone as their hand. Play chips only.
 
 ## Play
-1. Open the site on the iPad, choose Dealer and enter a name (Share > Add to Home Screen for full screen).
-2. Players scan the QR code, type a name and join.
-3. Tap Deal. Everyone needs internet; the iPad screen must stay on with the app open.
+1. Open the site and make an account: a name, and Player or Dealer. It stays on that device until you reset it in Settings.
+   Use Share > Add to Home Screen for an app icon, and make the account from the icon.
+2. Dealer (the iPad): tap Open table, set chips and blinds, then Deal once two players have joined.
+3. Players: tap Join lobby, then scan the QR code or type the table code.
 
-Chips are kept against each username, even after closing the app. Set starting chips before the first deal,
-see totals under Scores, and reset them in Table settings. On both devices use Share > Add to Home Screen.
-Add the iPad icon before the first game: the icon and Safari keep separate scores.
-
-The dealer does not play. Tap a player's box to give chips (they arrive after the current hand), fold for them or remove them.
-
-Players can tap How to play for an interactive guide.
+Chips are kept by the dealer against each name. The dealer does not play; tap a player to give chips, fold for them
+or remove them. Players have an interactive tutorial on their home screen. Everyone needs internet, and the
+iPad screen must stay on.
 
 ## How it works
 Static files only. The iPad runs the game (`engine.js`) and phones connect to it with WebRTC via PeerJS;

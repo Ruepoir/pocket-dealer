@@ -14,7 +14,7 @@
 </head>
 <body class="table">
 <header>
-  <span><strong id="dealerName">Dealer</strong><br><a href="index.html">Switch role</a></span>
+  <span><strong id="dealerName">Dealer</strong><br><a href="index.html">Home</a></span>
   <span id="status">Connecting…</span>
   <span class="row"><button id="openScores" class="small">Scores</button><button id="openSettings" class="small">Table settings</button></span>
 </header>
@@ -29,7 +29,9 @@
     <label>Big blind <input id="setupBb" type="number" inputmode="numeric" min="2"></label>
   </section>
   <section id="felt">
+    <div id="shoe" class="card back" aria-hidden="true"></div>
     <div id="pot"></div>
+    <div id="potChips"></div>
     <div id="board" class="cards"></div>
     <div id="message"></div>
     <button id="deal" class="primary">Deal</button>

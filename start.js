@@ -1,25 +1,113 @@
-/* First screen: pick a role, then a name. */
+/* Home screen: account, chips, joining a lobby and settings. */
 (function () {
-  let role = null;
-  const last = store.get('pd-last') || {};
-  $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  for (const b of document.querySelectorAll('[data-role]')) b.onclick = () => {
-    role = b.dataset.role;
-    const player = role === 'player';
-    $('roleTitle').textContent = player ? 'Join as a player' : 'Run the table';
-    $('name').value = (player ? last.name : store.get('pd-dealer')) || '';
-    $('room').value = last.room || '';
-    $('codeLabel').hidden = !player;
-    $('room').required = player;
-    $('roles').hidden = true; $('details').hidden = false;
-    $('name').focus();
-  };
-  $('back').onclick = () => { $('details').hidden = true; $('roles').hidden = false; };
-  $('start').onsubmit = e => {
+  const ROOM = /^[A-Z0-9]{6}$/;
+  const linked = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); // came from a QR link
+  let stream = null, scanTimer = null;
+
+  const join = room => { location.href = 'play.html?room=' + room; };
+
+  function show() {
+    const account = getAccount();
+    applyPrefs();
+    $('create').hidden = !!account;
+    $('home').hidden = !account;
+    if (!account) return;
+    const player = account.role === 'player';
+    $('hello').textContent = account.name;
+    $('roleName').textContent = player ? 'Player' : 'Dealer';
+    $('openJoin').hidden = $('openHelp').hidden = $('bank').hidden = !player;
+    $('openTable').hidden = player;
+    $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    const bank = store.get('pd-chips');
+    $('balance').textContent = bank ? bank.chips : '—';
+    $('stacks').replaceChildren(...(bank ? [chipStacks(bank.chips)] : []));
+    $('bankNote').textContent = bank ? 'At ' + (bank.dealer ? bank.dealer + '’s' : 'your last') + ' table' : 'Join a lobby to be given chips.';
+  }
+
+  $('create').onsubmit = e => {
     e.preventDefault();
-    const name = $('name').value.trim(), room = $('room').value.trim().toUpperCase();
-    if (!role || !name || (role === 'player' && !room)) return;
-    if (role === 'dealer') { store.set('pd-dealer', name); location.href = 'table.html'; }
-    else { store.set('pd-last', { name, room }); location.href = 'play.html?room=' + encodeURIComponent(room); }
+    const name = $('name').value.trim();
+    if (!name) return;
+    const role = new FormData($('create')).get('role');
+    store.set('pd-account', { name, role });
+    if (role === 'player' && ROOM.test(linked)) return join(linked);
+    show();
   };
+
+  $('openTable').onclick = () => { location.href = 'table.html'; };
+  $('openJoin').onclick = () => { $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
+  $('closeJoin').onclick = () => $('joinDialog').close();
+  $('codeForm').onsubmit = e => {
+    e.preventDefault();
+    const room = $('code').value.trim().toUpperCase();
+    if (ROOM.test(room)) join(room); else $('code').select();
+  };
+
+  /* Accepts our join link (or a bare code). Nothing from the QR code is ever opened as an address. */
+  function roomFrom(text) {
+    try { const room = new URL(text).searchParams.get('room'); if (room && ROOM.test(room)) return room; } catch (e) { /* not a link */ }
+    return ROOM.test(text) ? text : null;
+  }
+  function stopScan() {
+    clearTimeout(scanTimer);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  $('scan').onclick = async () => {
+    $('scanNote').textContent = 'Starting the camera…';
+    $('scanner').showModal();
+    try {
+      stopScan();
+      const got = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (!$('scanner').open) return got.getTracks().forEach(t => t.stop());
+      stream = got;
+      $('video').srcObject = stream;
+      await $('video').play();
+      $('scanNote').textContent = '';
+      look();
+    } catch (e) {
+      $('scanNote').textContent = 'The camera could not be used. Allow camera access, or close this and type the code.';
+    }
+  };
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  function look() {
+    if (!stream) return;
+    const v = $('video');
+    if (v.videoWidth) {
+      const scale = Math.min(1, 640 / v.videoWidth);
+      canvas.width = v.videoWidth * scale; canvas.height = v.videoHeight * scale;
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      if (found) {
+        const room = roomFrom(found.data);
+        if (room) { stopScan(); return join(room); }
+        $('scanNote').textContent = 'That is not a Pocket Dealer code.';
+      }
+    }
+    scanTimer = setTimeout(look, 180);
+  }
+  $('closeScan').onclick = () => $('scanner').close();
+  $('scanner').addEventListener('close', stopScan);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && $('scanner').open) $('scanner').close(); });
+
+  $('openPrefs').onclick = () => {
+    const prefs = getPrefs();
+    for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
+    $('prefs').showModal();
+  };
+  for (const box of document.querySelectorAll('[data-pref]')) box.onchange = () => {
+    const prefs = getPrefs(); prefs[box.dataset.pref] = box.checked; store.set('pd-prefs', prefs); applyPrefs();
+  };
+  $('closePrefs').onclick = () => $('prefs').close();
+  $('reset').onclick = () => {
+    if (!confirm('Reset your account on this device?')) return;
+    // A new id too, so a table treats this as a new person. The dealer's saved table is left alone.
+    for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
+    location.replace('index.html');
+  };
+  window.addEventListener('pageshow', show); // also refreshes after coming back from a table
+
+  const account = getAccount();
+  if (account && account.role === 'player' && ROOM.test(linked)) location.replace('play.html?room=' + linked);
+  else show();
 })();

@@ -1,14 +1,14 @@
 /* A player's device: shows what the table sends and sends back button presses. */
 (function () {
+  const account = getAccount();
+  const query = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (!account || account.role !== 'player') return location.replace('index.html' + (query && !account ? '?room=' + encodeURIComponent(query) : ''));
+  applyPrefs();
   let id = store.get('pd-id');
   if (!id) { id = randomCode(16); store.set('pd-id', id); }
-  let room = '', name = '', peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0;
-
-  $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  const query = new URLSearchParams(location.search).get('room');
-  const last = store.get('pd-last') || {};
-  $('room').value = (query || last.room || '').toUpperCase();
-  $('name').value = last.name || '';
+  const name = account.name, room = query || (store.get('pd-last') || {}).room;
+  if (!room) return location.replace('index.html');
+  let peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0, before = null, leaving = false;
 
   function join() {
     clearTimeout(timer);
@@ -33,21 +33,27 @@
     clearTimeout(timer);
     timer = setTimeout(join, 3000);
   }
-  function leave(message) {
+  /* Stops playing and says why, with a way back to the home screen. */
+  function stop(message) {
     clearTimeout(timer);
     const old = peer; peer = null; view = null;
     if (old) old.destroy();
-    store.set('pd-last', { room: '', name });
-    $('game').hidden = true; $('joinForm').hidden = false;
+    store.set('pd-last', { room: '' });
+    $('game').hidden = true; $('waiting').hidden = false;
+    $('waiting').classList.add('stopped');
     $('joinError').textContent = message;
   }
+  const home = () => { location.href = 'index.html'; };
 
   function receive(msg) {
     heard = Date.now();
     if (msg.type === 'pong') return;
-    if (msg.type === 'left') return leave('You have left the table.');
+    if (msg.type === 'left') {
+      store.set('pd-last', { room: '' });
+      return leaving ? home() : stop('The dealer removed you from the table.');
+    }
     if (msg.type === 'error') {
-      if (msg.fatal || !view) { leave(msg.message); return; }
+      if (msg.fatal || !view) { stop(msg.message); return; }
       return status(msg.message);
     }
     if (msg.type !== 'state') return;
@@ -55,8 +61,10 @@
     const wasMine = view && view.turnSeat === view.you.seat;
     view = msg.view;
     $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
-    store.set('pd-last', { room, name });
-    $('joinForm').hidden = true; $('game').hidden = false;
+    const mine = view.players.find(p => p.seat === view.you.seat);
+    store.set('pd-chips', { chips: mine.chips, dealer: msg.dealer });
+    store.set('pd-last', { room });
+    $('waiting').hidden = true; $('game').hidden = false;
     render();
     if (!wasMine && view.you.options && navigator.vibrate) navigator.vibrate(200);
   }
@@ -64,25 +72,49 @@
   const status = text => { $('status').textContent = text; };
   const myself = () => view.players.find(p => p.seat === view.you.seat);
 
-  function renderCards() {
+  function renderCards(how) {
     const cards = view.you.cards;
-    $('hole').replaceChildren(...(cards.length ? cards.map(c => peeking ? cardEl(c) : cardEl(null, true)) : [cardEl(), cardEl()]));
+    const nodes = cards.length ? cards.map(c => peeking ? cardEl(c) : cardEl(null, true)) : [cardEl(), cardEl()];
+    if (cards.length && how) nodes.forEach((n, i) => enter(n, how, how === 'deal-in' ? i * 260 : 0));
+    $('hole').replaceChildren(...nodes);
     $('handName').textContent = peeking && view.you.hand ? view.you.hand : '';
   }
   function render() {
     const p = myself(), o = view.you.options, turn = view.players.find(x => x.seat === view.turnSeat);
+    const old = before || { handNo: view.handNo, board: view.board.length, chips: p.chips, mine: false, phase: view.phase };
+    const dealt = view.handNo !== old.handNo;
+    const fresh = dealt ? 0 : old.board;
+    before = { handNo: view.handNo, board: view.board.length, chips: p.chips, mine: !!o, phase: view.phase };
     $('me').textContent = p.name;
     $('chips').textContent = p.chips + ' chips';
-    $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => cardEl(view.board[i])));
+    if (p.chips !== old.chips || !$('stacks').firstChild) {
+      $('stacks').replaceChildren(chipStacks(p.chips));
+      if (p.chips !== old.chips) {
+        const up = p.chips > old.chips;
+        $('stacks').querySelectorAll('.stack-col').forEach((c, i) => enter(c, up ? 'drop' : 'bump', i * 70));
+        for (let i = 0; i < 5; i++) fly(up ? $('pot') : $('stacks'), up ? $('stacks') : $('pot'), chipEl(DENOMS[1 + i % 4]), i * 70);
+        sound('chip');
+      }
+    }
+    $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
+      const c = cardEl(view.board[i]);
+      if (i >= fresh && view.board[i]) { enter(c, 'flip', (i - fresh) * 220); sound('card', (i - fresh) * 220); }
+      return c;
+    }));
     $('pot').textContent = view.pot ? 'Pot ' + view.pot + (p.bet ? ' · your bet ' + p.bet : '') : '';
+    const won = view.results && view.results.some(r => r.seat === p.seat);
     status(o ? 'Your turn' : turn ? turn.name + "'s turn"
       : view.results ? view.results.map(r => (r.seat === p.seat ? 'You win ' : r.name + ' wins ') + r.amount + (r.hand ? ' (' + r.hand.toLowerCase() + ')' : '')).join(' · ')
       : 'Waiting for the deal');
     if (p.folded && turn) status('You folded · ' + turn.name + "'s turn");
     document.body.classList.toggle('my-turn', !!o);
-    renderCards();
+    document.body.classList.toggle('won', !!won);
+    if (won && old.phase !== 'showdown') sound('win', 200);
+    renderCards(dealt && view.you.cards.length ? 'deal-in' : null);
+    if (dealt && view.you.cards.length) { sound('card'); sound('card', 260); }
     $('actions').hidden = !o;
     if (!o) return;
+    if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); }
     $('call').textContent = o.canCheck ? 'Check' : 'Call ' + o.toCall;
     $('raise').hidden = $('raiseBox').hidden = !o.canRaise;
     const s = $('slider');
@@ -114,7 +146,7 @@
   $('call').onclick = () => act(view.you.options.canCheck ? 'check' : 'call');
   $('raise').onclick = () => act('raise', Number($('slider').value));
 
-  const peek = on => { peeking = on; if (view) renderCards(); };
+  const peek = on => { if (on === peeking) return; peeking = on; if (view) renderCards('turn-over'); };
   $('peek').addEventListener('pointerdown', e => { e.preventDefault(); peek(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('peek').addEventListener(ev, () => peek(false));
   $('peek').addEventListener('contextmenu', e => e.preventDefault());
@@ -125,15 +157,11 @@
 
   $('leave').onclick = () => {
     if (!confirm('Leave the table?')) return;
-    if (conn && conn.open) conn.send({ type: 'leave' }); else leave('You have left the table.');
+    leaving = true;
+    store.set('pd-last', { room: '' });
+    if (conn && conn.open) conn.send({ type: 'leave' });
+    setTimeout(home, 1500); // in case the table never answers
   };
-  $('joinForm').onsubmit = e => {
-    e.preventDefault();
-    room = $('room').value.trim().toUpperCase(); name = $('name').value.trim();
-    if (!room || !name) return;
-    $('joinError').textContent = 'Connecting…';
-    keepAwake(); join();
-  };
-  // Reopening the page puts you straight back in your seat.
-  if (last.room && last.name && (!query || query.toUpperCase() === last.room)) $('joinForm').requestSubmit();
+  $('cancel').onclick = () => { store.set('pd-last', { room: '' }); if (conn && conn.open) conn.send({ type: 'leave' }); setTimeout(home, 150); };
+  keepAwake(); join();
 })();

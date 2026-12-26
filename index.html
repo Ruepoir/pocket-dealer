@@ -12,25 +12,64 @@
 <link rel="stylesheet" href="style.css">
 <title>Pocket Dealer</title>
 </head>
-<body class="player">
-<form id="start">
-  <h1>Pocket Dealer</h1>
-  <div id="roles">
-    <p>Who are you?</p>
-    <button type="button" class="role primary" data-role="dealer">Dealer<span>Runs the table and gives out chips. Does not play.</span></button>
-    <button type="button" class="role" data-role="player">Player<span>Gets cards and chips, and bets.</span></button>
-    <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
-  </div>
-  <div id="details" hidden>
-    <h2 id="roleTitle"></h2>
+<body class="player home">
+<main>
+  <form id="create" hidden>
+    <h1>Pocket Dealer</h1>
+    <p>Make your account. It is saved on this device.</p>
     <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
-    <label id="codeLabel">Table code (on the dealer’s screen) <input id="room" maxlength="6" autocapitalize="characters" autocomplete="off"></label>
-    <button class="primary">Continue</button>
-    <p><button type="button" id="back" class="small">Back</button></p>
-  </div>
-</form>
-<script src="vendor/peerjs.min.js"></script>
+    <div class="roles">
+      <label class="role"><input type="radio" name="role" value="player" checked><b>Player</b><span>Gets cards and chips, and bets.</span></label>
+      <label class="role"><input type="radio" name="role" value="dealer"><b>Dealer</b><span>Runs the table and gives chips. Does not play.</span></label>
+    </div>
+    <button class="primary wide">Create account</button>
+  </form>
+
+  <section id="home" hidden>
+    <header><span><strong id="hello"></strong><br><span class="muted" id="roleName"></span></span><button id="openPrefs" class="small">Settings</button></header>
+    <div id="bank">
+      <div class="muted">Your chips</div>
+      <div id="balance"></div>
+      <div id="stacks"></div>
+      <div class="muted" id="bankNote"></div>
+    </div>
+    <button id="openJoin" class="primary wide">Join lobby</button>
+    <button id="openTable" class="primary wide">Open table</button>
+    <button id="openHelp" class="wide" data-help>Interactive tutorial</button>
+    <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
+  </section>
+
+  <dialog id="joinDialog">
+    <h2>Join lobby</h2>
+    <button id="scan" class="primary wide">Scan QR code</button>
+    <p class="muted">or type the code on the dealer’s screen</p>
+    <form id="codeForm">
+      <label>Table code <input id="code" maxlength="6" autocapitalize="characters" autocomplete="off" required></label>
+      <button class="wide">Join</button>
+    </form>
+    <button id="closeJoin" class="small">Cancel</button>
+  </dialog>
+
+  <dialog id="scanner">
+    <h2>Point at the QR code</h2>
+    <video id="video" playsinline muted></video>
+    <p class="muted" id="scanNote"></p>
+    <button id="closeScan" class="small">Cancel</button>
+  </dialog>
+
+  <dialog id="prefs">
+    <h2>Settings</h2>
+    <label class="switch">Sound <input type="checkbox" data-pref="sound"></label>
+    <label class="switch">Animations <input type="checkbox" data-pref="animations"></label>
+    <label class="switch">Four-colour cards <input type="checkbox" data-pref="fourColour"></label>
+    <p class="muted">Resetting removes your name and role from this device so you can choose again. Chips held by a dealer stay under your old name.</p>
+    <button id="reset" class="danger wide">Reset account</button>
+    <button id="closePrefs" class="small">Done</button>
+  </dialog>
+</main>
+<script src="vendor/jsQR.js"></script>
 <script src="common.js"></script>
 <script src="start.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>

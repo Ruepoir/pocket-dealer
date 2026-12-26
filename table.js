@@ -1,7 +1,10 @@
 /* The iPad: holds the whole game and sends each player only what they may see. */
 (function () {
-  const dealer = store.get('pd-dealer');
-  if (!dealer) return location.replace('index.html');
+  const account = getAccount();
+  if (!account || account.role !== 'dealer') return location.replace('index.html');
+  const dealer = account.name;
+  applyPrefs();
+  let before = null; // last drawn state, so only changes are animated
   $('dealerName').textContent = 'Dealer: ' + dealer;
   const saved = store.get('pd-table') || {};
   const room = saved.room || randomCode(6);
@@ -77,8 +80,18 @@
 
   function render() {
     const v = Poker.view(game, null), playing = Poker.betting(game);
+    const old = before || { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players };
+    const dealt = v.handNo !== old.handNo;
+    const fresh = dealt ? 0 : old.board; // board cards already on screen
+    const ended = v.phase === 'showdown' && (old.phase !== 'showdown' || dealt);
+    before = { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players };
     $('pot').textContent = playing ? 'Pot ' + v.pot : '';
-    $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => cardEl(v.board[i])));
+    $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
+      const c = cardEl(v.board[i]);
+      if (i >= fresh && v.board[i]) { enter(c, 'flip', (i - fresh) * 220); sound('card', (i - fresh) * 220); }
+      return c;
+    }));
+    $('potChips').replaceChildren(...(playing && v.pot ? [chipStacks(v.pot)] : []));
     const turn = v.players.find(p => p.seat === v.turnSeat);
     const ready = v.players.filter(p => p.chips > 0).length;
     $('message').textContent = turn ? turn.name + "'s turn"
@@ -92,14 +105,19 @@
     for (const [field, k] of [['setupChips', 'startChips'], ['setupSb', 'sb'], ['setupBb', 'bb']])
       if (document.activeElement !== $(field)) $(field).value = game.settings[k];
     shown = presence();
+    const order = v.players.filter(p => p.inHand);
     $('seats').replaceChildren(...v.players.map(p => {
       const id = game.players.find(x => x.seat === p.seat).id;
-      const seat = el('button', 'seat' + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (here(id) ? '' : ' offline'));
+      const won = v.results && v.results.some(x => x.seat === p.seat);
+      const seat = el('button', 'seat' + (won ? ' winner' : '') + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (here(id) ? '' : ' offline'));
       const name = el('div', 'name', p.name);
       if (p.seat === v.dealerSeat) name.append(el('span', 'button-chip', 'D'));
       const cards = el('div', 'cards small-cards');
       if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
       else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
+      if (dealt && playing) [...cards.children].forEach((c, i) => enter(c, 'arrive', (i * order.length + order.indexOf(order.find(x => x.seat === p.seat))) * 130 + 380));
+      else if (ended && p.cards) [...cards.children].forEach((c, i) => enter(c, 'flip', i * 120));
+      seat.dataset.seat = p.seat;
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
       if (p.pending) seat.append(el('div', 'muted', '+' + p.pending + ' after this hand'));
@@ -107,6 +125,24 @@
       seat.onclick = () => openSeat(p.seat);
       return seat;
     }));
+    const seatOf = n => $('seats').querySelector('[data-seat="' + n + '"]');
+    if (dealt && playing) {
+      // Two cards each, one at a time round the table.
+      for (let round = 0; round < 2; round++) order.forEach((p, i) => {
+        const delay = (round * order.length + i) * 130;
+        fly($('shoe'), seatOf(p.seat), cardEl(null, true), delay);
+        sound('card', delay);
+      });
+    }
+    for (const p of v.players) {
+      const was = old.players.find(x => x.seat === p.seat);
+      const paid = was ? was.chips - p.chips : 0;
+      if (paid > 0 && !ended) { for (let i = 0; i < 3; i++) fly(seatOf(p.seat), $('pot'), chipEl(breakChips(paid)[0][0]), i * 70); sound('chip'); }
+    }
+    if (ended) {
+      sound('win', 300);
+      for (const r of v.results || []) for (let i = 0; i < 8; i++) fly($('pot'), seatOf(r.seat), chipEl(DENOMS[1 + i % 4]), 350 + i * 80, 600);
+    }
   }
 
   function openSeat(seat) {

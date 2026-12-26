@@ -171,7 +171,7 @@
 
   const PAGES = [
     ['Set up the table', setup, ['On the iPad, open Pocket Dealer, choose Dealer and enter a name. Put it where everyone can see.',
-      'Each player scans the QR code, or types the table code, then enters their name.',
+      'Each player taps Join lobby on their home screen, then scans the QR code or types the table code.',
       'Choose starting chips and blinds, then tap Deal. You need at least two players.']],
     ['Your phone', phoneScreen, ['Hold the button to see your cards, and let go to hide them.',
       'The move buttons only appear on your turn.', 'Your chips are saved against your name, so use the same one next time.']],

@@ -85,3 +85,87 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .role { display: block; width: 100%; margin: 14px 0; padding: 22px; font-size: 24px; }
 .role span { display: block; font-size: 14px; font-weight: 400; margin-top: 6px; }
 .give { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 10px; background: #f2c14e; color: #17231d; font-weight: 700; font-size: 14px; }
+
+/* Home screen */
+.wide { display: block; width: 100%; margin: 12px 0; }
+.home main { padding: 0 20px 24px; }
+.home h1 { margin-top: 32px; }
+#bank { background: #14402e; border-radius: 18px; padding: 16px; margin: 8px 0 20px; }
+#balance { font-size: 46px; font-weight: 800; color: #f2c14e; }
+.roles { display: flex; gap: 10px; }
+.roles .role { flex: 1; background: #14402e; border: 3px solid transparent; border-radius: 16px; padding: 14px 8px; margin: 0 0 8px; font-size: 18px; }
+.roles .role:has(input:checked) { border-color: #f2c14e; }
+.roles input { position: absolute; opacity: 0; width: 1px; }
+.roles span { display: block; font-size: 13px; opacity: .8; margin-top: 4px; }
+.switch { display: flex; justify-content: space-between; align-items: center; }
+.switch input { width: 24px; height: 24px; }
+#video { width: 100%; max-height: 50vh; border-radius: 12px; background: #000; }
+#waiting { padding: 60px 24px; }
+.spinner { width: 46px; height: 46px; margin: 20px auto; border: 5px solid #ffffff30; border-top-color: #f2c14e; border-radius: 50%; animation: spin 1s linear infinite; }
+.stopped .spinner { display: none; }
+
+/* Chips */
+.stacks { display: flex; gap: 8px; justify-content: center; align-items: flex-end; flex-wrap: wrap; }
+.stack-col { display: flex; flex-direction: column; align-items: center; }
+.pile { display: flex; flex-direction: column-reverse; align-items: center; padding-top: 2px; }
+.chip { --chip: #ddd; width: 38px; height: 38px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, var(--chip) 0 56%, transparent 57%), repeating-conic-gradient(#fff 0 20deg, var(--chip) 20deg 60deg);
+  box-shadow: 0 2px 0 #0007; font-size: 11px; font-weight: 800; color: #fff; }
+/* In a pile only the top chip is seen whole; the rest show as edges. */
+.pile .chip:not(:last-child) { margin-top: -33px; }
+.pile .chip:not(:last-child) span { display: none; }
+.c1 { --chip: #c9c6bd; color: #17231d; }
+.c5 { --chip: #c0272d; }
+.c25 { --chip: #1c8c4e; }
+.c100 { --chip: #1d1f24; }
+.c500 { --chip: #6b3fa0; }
+.c1000 { --chip: #d29a1c; }
+.count { font-size: 12px; opacity: .8; margin-top: 3px; }
+#stacks { min-height: 62px; }
+#potChips { display: flex; justify-content: center; min-height: 0; margin-bottom: 8px; }
+#potChips .chip { width: 28px; height: 28px; font-size: 9px; }
+#potChips .pile .chip:not(:last-child) { margin-top: -24px; }
+.four .card.s-d { color: #1f5fc4; }
+.four .card.s-c { color: #13803f; }
+
+/* Animations */
+#shoe { --w: 34px; margin: 0 auto 6px; box-shadow: 3px 3px 0 #fbfaf6, 6px 6px 0 #8d2438; }
+.flying { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; margin: 0; }
+.flying.card { --w: 44px; }
+.arrive { animation: arrive .25s ease-out backwards; }
+.flip { animation: flip .5s ease-out backwards; }
+.turn-over { animation: flip .22s ease-out backwards; }
+.deal-in { animation: deal-in .55s cubic-bezier(.2,.8,.3,1.2) backwards; }
+.drop { animation: drop .45s cubic-bezier(.3,1.5,.5,1) backwards; }
+.bump { animation: bump .35s ease-out backwards; }
+.rise { animation: rise .35s cubic-bezier(.2,.8,.3,1.2) backwards; }
+.seat.turn { animation: glow 1.4s ease-in-out infinite alternate; }
+.seat.winner { border-color: #f2c14e; animation: glow .6s ease-in-out 4 alternate; }
+.won #status { color: #f2c14e; animation: pop .6s ease-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes arrive { from { opacity: 0; transform: scale(.6); } }
+@keyframes flip { from { opacity: 0; transform: perspective(500px) rotateY(90deg) translateY(-14px); } }
+@keyframes deal-in { from { opacity: 0; transform: translateY(-60vh) rotate(-200deg) scale(.4); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-30px); } }
+@keyframes bump { 50% { transform: translateY(6px) scale(.94); } }
+@keyframes rise { from { opacity: 0; transform: translateY(40px); } }
+@keyframes glow { from { box-shadow: 0 0 0 0 #f2c14e00; } to { box-shadow: 0 0 22px 4px #f2c14eaa; } }
+@keyframes pop { 40% { transform: scale(1.18); } }
+.still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* Stacks seen slightly from above: each chip shows a thin edge, the top one shows its face. */
+.pile { flex-direction: column-reverse; }
+.pile .chip { height: 24px; border-radius: 50%; box-shadow: 0 4px 0 var(--chip), 0 5px 0 #0009; }
+.pile .chip:not(:last-child) { margin-top: -19px; }
+.pile .chip:last-child span { display: block; text-shadow: 0 1px 2px #000a; font-size: 12px; }
+.pile .chip.c1:last-child span { text-shadow: none; }
+#potChips .pile .chip { height: 18px; }
+#potChips .pile .chip:not(:last-child) { margin-top: -14px; }
+#game > .row:last-of-type { align-items: center; padding: 0 12px; margin: 18px 0; }
+#leave { margin: 0; }
+.pile .chip { position: relative; box-shadow: inset 0 0 0 1px #ffffff55, 0 4px 0 var(--chip), 0 5px 0 1px #0008; background: radial-gradient(ellipse, var(--chip) 0 52%, #fff9 53% 58%, transparent 59%), repeating-conic-gradient(#fff 0 20deg, var(--chip) 20deg 60deg); }
+.pile .chip:nth-child(2) { z-index: 1; } .pile .chip:nth-child(3) { z-index: 2; } .pile .chip:nth-child(4) { z-index: 3; }
+.pile .chip:nth-child(5) { z-index: 4; } .pile .chip:nth-child(6) { z-index: 5; } .pile .chip:nth-child(7) { z-index: 6; }
+.pile .chip:nth-child(8) { z-index: 7; } .pile .chip:nth-child(9) { z-index: 8; } .pile .chip:nth-child(10) { z-index: 9; }
+.pile { isolation: isolate; }

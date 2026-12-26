@@ -13,18 +13,15 @@
 <title>Pocket Dealer: your hand</title>
 </head>
 <body class="player">
-<form id="joinForm">
+<div id="waiting">
   <h1>Pocket Dealer</h1>
-  <label>Table code <input id="room" maxlength="6" autocapitalize="characters" autocomplete="off" required></label>
-  <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
-  <button class="primary">Join table</button>
-  <button type="button" class="small" data-help>How to play</button>
-  <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen, and join from the icon.</p>
-  <div id="joinError" class="error"></div>
-  <p><a href="index.html">Back to start</a></p>
-</form>
+  <div class="spinner"></div>
+  <p id="joinError">Connecting…</p>
+  <p><button id="cancel" class="small">Back to home</button></p>
+</div>
 <div id="game" hidden>
   <header><span><strong id="me"></strong><br><span class="muted" id="dealerName"></span></span><span id="chips"></span></header>
+  <div id="stacks"></div>
   <div id="status"></div>
   <div id="board" class="cards small-cards"></div>
   <div id="pot"></div>
@@ -33,7 +30,7 @@
   <button id="peek">Hold to see your cards</button>
   <div id="actions">
     <div id="raiseBox">
-      <input id="slider" type="range">
+      <input id="slider" type="range" aria-label="Bet size">
       <div class="row"><button id="minBtn" class="small">Min</button><button id="potBtn" class="small">Pot</button><button id="allBtn" class="small">All in</button></div>
     </div>
     <div class="row"><button id="fold" class="danger">Fold</button><button id="call">Check</button><button id="raise" class="primary">Raise</button></div>
