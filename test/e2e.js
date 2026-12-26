@@ -42,6 +42,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await signInChecks(t);
     await gameListChecks(t);
     await tableChecks(t);
+    await playerChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -187,4 +188,51 @@ async function tableChecks({ open, signIn, text, bank, home, padSize }) {
   assert.equal(await balance('Cara'), was);
   assert.equal(await lines('Poker'), 10);
   await again.close(); await pad.close();
+}
+
+async function playerChecks({ open, signIn, text, bank, home, padSize }) {
+  const q = sql => bank.db.sql(sql);
+  const person = async n => (await q(`select p.balance, s.stack from people p left join seats s on s.person = p.id where p.name = '${n}'`))[0];
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.click('[data-game=poker] .thumb'); await pad.click('#openTable');
+  await pad.selectOption('#setupForm select[name=bots]', '0');
+  await pad.click('#setupForm button.primary');
+  await text(pad, '#status', 'Table open');
+  const room = await pad.textContent('#code');
+  const signedIn = async name => {
+    const p = await open();
+    await signIn(p, name, '1234');
+    await p.waitForSelector('#games .game');
+    return p;
+  };
+
+  const eve = await signedIn('Eve');
+  await q("update people set balance = 2500 where name = 'Eve'");
+  bank.down(true);
+  await eve.goto(home + 'play.html?room=' + room);
+  await text(eve, '#joinError', "The bank can't be reached");
+  bank.down(false);
+  await eve.waitForSelector('#game:not([hidden])', { timeout: 30000 });
+  assert.equal((await person('Eve')).stack, 1000);
+  assert.ok(await eve.locator('#addChips').isHidden());
+
+  await pad.locator('.seat', { hasText: 'Eve' }).click();
+  await pad.fill('#giveAmount', '995');
+  await pad.click('#seatDialog button[value=fine]');
+  await eve.waitForSelector('#addChips:not([hidden])');
+  await eve.click('#addChips');
+  await text(eve, '#chips', '1000 chips');
+  assert.deepEqual(await person('Eve'), { balance: 1505, stack: 1000 });
+
+  const finn = await signedIn('Finn');
+  await q("update people set balance = 0 where name = 'Finn'");
+  await finn.goto(home + 'play.html?room=' + room);
+  await text(finn, '#joinError', 'You have no chips left.');
+
+  await eve.click('#leave');
+  await eve.waitForSelector('#home:not([hidden])');
+  await until('the chips to be freed', async () => (await person('Eve')).stack === null);
+  assert.equal((await person('Eve')).balance, 1505);
+  await text(eve, '#balance', '1505');
 }

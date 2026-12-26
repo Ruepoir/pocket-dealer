@@ -36,6 +36,17 @@
     try { return (await Bank.call('ticket', { p_token: account.token })).ticket; }
     catch (e) { if (e.code === 'not_signed_in') signOut(); return null; }
   }
+  /* Between hands, someone short of the big blind can bring more from their bank. */
+  async function offerChips(banked, mine) {
+    const short = () => banked && view && view.turnSeat === null && myself().chips < view.settings.bb;
+    if (!short()) { $('addChips').hidden = true; return; }
+    try {
+      const me = await Bank.call('me', { p_token: account.token });
+      if (!short()) return;
+      $('addChips').hidden = !(me.balance > mine.chips);
+      if (me.balance === 0) $('status').textContent = bankMessage('no_chips');
+    } catch (e) { if (e.code === 'not_signed_in') signOut(); }
+  }
   function retry(from, why) {
     if (peer !== from) return;
     status(why);
@@ -65,6 +76,7 @@
       return leaving ? home() : stop('The dealer removed you from the table.');
     }
     if (msg.type === 'error') {
+      if (msg.code === 'offline' && !view) return retry(peer, msg.message);
       if (msg.fatal || !view) { stop(msg.message); return; }
       return status(msg.message);
     }
@@ -81,10 +93,10 @@
     deadline = msg.left ? Date.now() + msg.left * 1000 : 0;
     $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
     const mine = view.players.find(p => p.seat === view.you.seat);
-    if (!solo) { // practice chips are kept apart from the dealer's
-      store.set('pd-chips', { chips: mine.chips, dealer: msg.dealer });
-      store.set('pd-last', { room });
-    } else $('dealerName').textContent = 'Practice against AI';
+    if (!solo) store.set('pd-last', { room });
+    else $('dealerName').textContent = 'Practice against AI';
+    if (solo || msg.banked === false) $('dealerName').textContent += ' · chips don\'t count';
+    offerChips(msg.banked, mine);
     $('waiting').hidden = true; $('game').hidden = false;
     askAboutHints();
     render();
@@ -251,6 +263,12 @@
     else conn.send({ type: 'ping' });
   }, 3000);
   $('fold').onclick = () => act('fold');
+  $('addChips').onclick = async () => {
+    $('addChips').hidden = true;
+    const ticket = await getTicket();
+    if (ticket && conn && conn.open) conn.send({ type: 'rebuy', ticket });
+    else status(bankMessage('offline'));
+  };
   $('call').onclick = () => act(view.you.options.canCheck ? 'check' : 'call');
   $('raise').onclick = () => openPicker(true);
   $('backPick').onclick = () => openPicker(false);
