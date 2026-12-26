@@ -240,3 +240,7 @@ test('a pending top up is not part of the delta', () => {
   assert.deepEqual(g.deltas.map(d => d.delta), [-5, 5]);
   assert.equal(g.players[0].chips, 1495);
 });
+test('a 16 letter name is kept whole', () => {
+  const g = P.createGame();
+  assert.equal(P.addPlayer(g, 'x', 'Abcdefghijklmnop').name, 'Abcdefghijklmnop');
+});

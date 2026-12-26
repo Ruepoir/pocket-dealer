@@ -20,13 +20,21 @@
     status('Connecting…');
     mine.on('open', () => {
       conn = mine.connect(peerId(room), { reliable: true });
-      conn.on('open', () => conn.send({ type: 'join', id, name }));
+      conn.on('open', async () => {
+        const link = conn, ticket = await getTicket();
+        if (peer === mine) link.send({ type: 'join', id, name, ticket });
+      });
       conn.on('data', msg => { if (peer === mine) receive(msg); });
       conn.on('close', () => retry(mine, 'Lost the table. Reconnecting…'));
     });
     mine.on('disconnected', () => retry(mine, 'Reconnecting…'));
     mine.on('error', e => retry(mine, e.type === 'peer-unavailable' ? 'No table with that code yet. Still trying…' : 'Connection problem. Retrying…'));
     timer = setTimeout(() => retry(mine, 'Still trying to reach the table…'), 10000);
+  }
+  /* A one-use pass the table swaps for this player's chips. */
+  async function getTicket() {
+    try { return (await Bank.call('ticket', { p_token: account.token })).ticket; }
+    catch (e) { if (e.code === 'not_signed_in') signOut(); return null; }
   }
   function retry(from, why) {
     if (peer !== from) return;

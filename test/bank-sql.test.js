@@ -110,3 +110,10 @@ test('the public key cannot read tables, set up a house or use helpers', async (
   await assert.rejects(asAnon("select setup_house('HACKED', 'X', '1234')"), /permission denied/);
   await assert.rejects(asAnon("select _who(gen_random_uuid())"), /permission denied/);
 });
+test('a repeated top up with the same reference counts once', async () => {
+  const f = await family(), a = (await f.sit(f.asha)).person;
+  const send = () => f.db.rpc('adjust', { p_token: f.dealer, p_person: a, p_amount: 100, p_ref: '11111111-1111-1111-1111-111111111111' });
+  await send();
+  const again = await send();
+  assert.deepEqual([again.balance, again.stack, await f.bal(f.asha)], [1100, 1100, 1100]);
+});

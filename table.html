@@ -24,20 +24,17 @@
     <div><div class="muted">Scan to join, or enter code</div><div id="code"></div><div class="muted" id="link"></div></div>
   </section>
   <section id="setup">
-    <label>Starting chips <input id="setupChips" type="number" inputmode="numeric" min="10"></label>
     <label>Small blind <input id="setupSb" type="number" inputmode="numeric" min="1"></label>
     <label>Big blind <input id="setupBb" type="number" inputmode="numeric" min="2"></label>
   </section>
-  <section id="bots"><span class="muted">AI players</span>
-    <button class="small" data-bots="0">None</button><button class="small" data-bots="3">3</button><button class="small" data-bots="4">4</button><button class="small" data-bots="5">5</button><button class="small" data-bots="6">6</button>
-  </section>
-  <section id="offers" aria-live="polite"></section>
   <section id="felt">
     <div id="shoe" class="card back" aria-hidden="true"></div>
     <div id="pot"></div>
     <div id="potChips"></div>
     <div id="board" class="cards"></div>
+    <p id="practice" class="muted" hidden>Practice: chips don't count</p>
     <div id="message"></div>
+    <p id="bankNote" class="error" role="status"></p>
     <button id="deal" class="primary">Deal</button>
     <div id="seats"></div>
   </section>
@@ -45,22 +42,20 @@
 <dialog id="settings">
   <form method="dialog">
     <h2>Table settings</h2>
-    <label>Starting chips <input id="startChips" type="number" inputmode="numeric" min="10"></label>
     <label>Small blind <input id="sb" type="number" inputmode="numeric" min="1"></label>
     <label>Big blind <input id="bb" type="number" inputmode="numeric" min="2"></label>
     <label>Blinds double <select id="blindsEvery"><option value="0">Never</option><option value="5">Every 5 hands</option><option value="10">Every 10 hands</option></select></label>
     <label>Turn timer <select id="timer"><option value="0">Off</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
     <label class="switch">Allow hints <input id="hints" type="checkbox"></label>
     <label class="switch">Show pot chips <input id="showChips" type="checkbox"></label>
-    <label class="switch">Top up players who run out <input id="topUp" type="checkbox"></label>
-    <p class="muted">Blinds change from the next hand. Starting chips apply to anyone who has not finished a hand yet.</p>
-    <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><button value="reset" class="danger">Reset scores</button></div>
+    <p class="muted">Blinds change from the next hand.</p>
+    <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button></div>
   </form>
 </dialog>
 <dialog id="scores">
   <form method="dialog">
     <h2>Scores</h2>
-    <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>All time</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
+    <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
     <button class="primary">Close</button>
   </form>
 </dialog>
@@ -80,6 +75,8 @@
 <script src="vendor/peerjs.min.js?v=10"></script>
 <script src="vendor/qrcode.js?v=10"></script>
 <script src="engine.js?v=10"></script>
+<script src="bank-config.js?v=10"></script>
+<script src="bank.js?v=10"></script>
 <script src="common.js?v=10"></script>
 <script src="bot.js?v=10"></script>
 <script src="table.js?v=10"></script>

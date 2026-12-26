@@ -19,11 +19,22 @@
   try {
     if (sessionStorage.getItem('pd-new')) { setup = store.get('pd-setup'); sessionStorage.removeItem('pd-new'); }
   } catch (e) { /* private mode */ }
+  /* What the bank still has to hear from this table. Saved with the game, so a reload loses none of it. */
+  let lobby = saved.table || null; // the bank's id for this lobby
+  let practice = !!saved.practice; // computer players: nothing goes to the bank
+  let people = saved.people || {}; // player id -> bank person
+  const unsaved = saved.unsaved || []; // finished hands not yet accepted
+  const dues = saved.waiting || []; // dealer top ups and penalties
+  let gone = saved.gone || []; // people who have left and whose chips are still reserved
+  let recorded = saved.recorded || 0;
   if (setup) {
-    game = Poker.newLobby(game); // same table code, everyone level again
-    for (const k of ['sb', 'bb', 'blindsEvery', 'timer', 'hints', 'showChips', 'topUp']) game.settings[k] = setup[k];
-    Poker.setStartChips(game, setup.startChips);
+    game = Poker.createGame(); // same table code, a fresh lobby
+    for (const k of ['sb', 'bb', 'blindsEvery', 'timer', 'hints', 'showChips']) game.settings[k] = setup[k];
+    practice = setup.bots > 0;
+    lobby = null; people = {}; gone = []; recorded = 0;
   }
+  game.settings.startChips = 1000;
+  game.settings.topUp = practice; // practice chips refill themselves
   let clockKey = '', deadline = 0;
   const conns = new Map(); // player id -> open connection
   const seen = new Map(); // player id -> time last heard from
@@ -31,14 +42,117 @@
   let shown = '';
   let peer, selected = null;
 
-  const save = () => store.set('pd-table', { room, game });
+  const save = () => store.set('pd-table', { room, game, table: lobby, practice, people, unsaved, waiting: dues, gone, recorded });
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
-    if (conn && conn.open && p) conn.send({ type: 'state', dealer, view: Poker.view(game, p.seat), left: game.turnSeat === p.seat ? secondsLeft() : 0 });
+    if (conn && conn.open && p) conn.send({ type: 'state', dealer, banked: !practice, view: Poker.view(game, p.seat), left: game.turnSeat === p.seat ? secondsLeft() : 0 });
   }
   let botTimer = null;
-  function update() { save(); armClock(); render(); conns.forEach((c, id) => send(id)); runBots(); }
+  function refresh() { record(); departures(); save(); armClock(); render(); conns.forEach((c, id) => send(id)); }
+  function update() { refresh(); sync(); runBots(); }
+
+  /* ---- The bank ---- */
+  const seatOf = person => game.players.find(p => people[p.id] === person);
+  const inPlay = p => !!p && Poker.betting(game) && p.inHand;
+  /* Each finished hand is noted once, before anything else can change who sat where. */
+  function record() {
+    if (practice || game.phase !== 'showdown' || recorded === game.handNo || !game.deltas) return;
+    recorded = game.handNo;
+    const deltas = game.deltas.filter(d => people[d.id]).map(d => ({ person: people[d.id], delta: d.delta }));
+    if (deltas.length) unsaved.push({ table: lobby, hand: game.handNo, deltas });
+  }
+  function departures() {
+    for (const [id, person] of Object.entries(people)) {
+      if (game.players.some(p => p.id === id)) continue;
+      delete people[id];
+      if (!Object.values(people).includes(person)) gone.push(person);
+    }
+  }
+  let line = Promise.resolve(), queued = false, retryTimer = null, bankOpen = practice, bankNote = '';
+  const inLine = job => (line = line.then(job, job));
+  const ask = async (fn, args) => {
+    try { return await Bank.call(fn, Object.assign({ p_token: account.token }, args)); }
+    catch (e) { if (e.code === 'not_signed_in') signOut(); throw e; }
+  };
+  /* Sets the chips on the table to what the bank says, unless that player is mid-hand. */
+  function align(person, stack) {
+    const p = seatOf(person);
+    if (p && typeof stack === 'number' && !inPlay(p)) Poker.buyIn(game, p.seat, stack);
+  }
+  /* Sends everything outstanding, oldest first. Throws when the bank cannot be reached. */
+  async function flush() {
+    while (unsaved.length) {
+      const hand = unsaved[0];
+      try {
+        const r = await ask('settle', { p_table: hand.table, p_hand: hand.hand, p_deltas: hand.deltas });
+        unsaved.shift();
+        if (!unsaved.length && hand.table === lobby) for (const [person, stack] of Object.entries(r.stacks)) align(person, stack);
+      } catch (e) {
+        if (e.code === 'offline') throw e;
+        unsaved.shift(); // refused for good: retrying would only block the table
+        bankNote = 'A hand was not saved. ' + e.message;
+      }
+      refresh();
+    }
+    if (practice) return;
+    if (!bankOpen) {
+      const r = await ask('open_table', { p_table: lobby });
+      lobby = r.table; bankOpen = true;
+      refresh();
+    }
+    while (gone.length) {
+      if (!seatOf(gone[0])) await ask('leave_table', { p_table: lobby, p_person: gone[0] });
+      gone.shift(); save();
+    }
+    for (let i = 0; i < dues.length;) {
+      const w = dues[i];
+      if (inPlay(seatOf(w.person))) { i++; continue; }
+      try {
+        const r = await ask('adjust', { p_person: w.person, p_amount: w.amount, p_ref: w.ref });
+        dues.splice(i, 1);
+        align(w.person, r.stack);
+      } catch (e) {
+        if (e.code === 'offline') throw e;
+        dues.splice(i, 1);
+        bankNote = e.message;
+      }
+      refresh();
+    }
+  }
+  const outstanding = () => !bankOpen || unsaved.length || gone.length || dues.some(w => !inPlay(seatOf(w.person)));
+  function sync() {
+    if (queued || !outstanding()) return;
+    queued = true;
+    clearTimeout(retryTimer);
+    inLine(async () => {
+      queued = false;
+      try {
+        await flush();
+        if (bankNote === bankMessage('offline')) bankNote = '';
+        refresh();
+      } catch (e) {
+        bankNote = e.message;
+        render();
+        retryTimer = setTimeout(sync, 2000);
+      }
+    });
+  }
+
+  /* Seats someone at a banked table. The bank decides their name and chips. */
+  async function sitDown(msg, top) {
+    await flush(); // their balance must include every finished hand
+    const r = await ask('sit', { p_table: lobby, p_ticket: msg.ticket, p_top: !!top });
+    gone = gone.filter(x => x !== r.person);
+    return r;
+  }
+  function attach(id, conn) {
+    seen.set(id, Date.now());
+    for (const other of [...conns.keys()]) if (!game.players.some(p => p.id === other)) { conns.get(other).close(); conns.delete(other); }
+    const old = conns.get(id);
+    conns.set(id, conn);
+    if (old && old !== conn) old.close();
+  }
   const secondsLeft = () => deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0;
   /* One countdown per decision. When it runs out the player checks if that is free, and folds if not. */
   function armClock() {
@@ -65,30 +179,58 @@
   }
 
   function onConnection(conn) {
-    let id = null;
-    conn.on('data', msg => {
+    let id = null, joining = false;
+    const refuse = (e, fatal) => {
+      if (conn.open) conn.send({ type: 'error', code: e.code, message: e.message, fatal: fatal && e.code !== 'offline' });
+    };
+    async function join(msg) {
+      try {
+        if (String(msg.name).trim().toLowerCase() === dealer.toLowerCase()) throw new Error('That is the dealer’s name. Pick another.');
+        const already = game.players.find(p => p.id === msg.id);
+        if (practice || already && people[msg.id]) {
+          // A different device taking over a name is only allowed once the old one has gone quiet.
+          id = Poker.addPlayer(game, msg.id, msg.name, here).id;
+        } else {
+          if (!msg.ticket) throw Object.assign(new Error(bankMessage('offline')), { code: 'offline' });
+          await inLine(async () => {
+            const r = await sitDown(msg);
+            let p;
+            try { p = Poker.addPlayer(game, msg.id, r.name, here); }
+            catch (e) { if (!seatOf(r.person)) gone.push(r.person); sync(); throw e; }
+            for (const [old, person] of Object.entries(people)) if (person === r.person && old !== p.id) delete people[old];
+            people[p.id] = r.person;
+            if (!inPlay(p)) Poker.buyIn(game, p.seat, r.stack);
+            id = p.id;
+          });
+        }
+        attach(id, conn);
+        update();
+      } catch (e) { refuse(e, true); }
+    }
+    conn.on('data', async msg => {
       if (!msg || typeof msg !== 'object') return;
       try {
         if (msg.type === 'join' && typeof msg.id === 'string' && msg.id.length >= 8) {
-          if (String(msg.name).trim().toLowerCase() === dealer.toLowerCase()) throw new Error('That is the dealer’s name. Pick another.');
-          // A different device taking over a name is only allowed once the old one has gone quiet.
-          id = Poker.addPlayer(game, msg.id, msg.name, here).id;
-          seen.set(id, Date.now());
-          for (const other of [...conns.keys()]) if (!game.players.some(p => p.id === other)) { conns.get(other).close(); conns.delete(other); }
-          const old = conns.get(id);
-          conns.set(id, conn);
-          if (old && old !== conn) old.close();
-          return update();
+          if (joining) return;
+          joining = true;
+          try { await join(msg); } finally { joining = false; }
+          return;
         }
         const p = game.players.find(x => x.id === id);
         if (!p || conns.get(id) !== conn) return;
         seen.set(id, Date.now());
         if (msg.type === 'ping') return conn.send({ type: 'pong' });
         if (msg.type === 'act') Poker.act(game, p.seat, msg.action, msg.amount);
+        else if (msg.type === 'rebuy' && !practice && !inPlay(p)) {
+          await inLine(async () => {
+            const r = await sitDown(msg, true);
+            if (r.person === people[id]) align(r.person, r.stack);
+          });
+        }
         else if (msg.type === 'leave') { Poker.removePlayer(game, p.seat); conns.delete(id); conn.send({ type: 'left' }); }
         update();
       } catch (e) {
-        if (conn.open) conn.send({ type: 'error', message: e.message, fatal: msg.type === 'join' });
+        refuse(e, false);
         send(id);
       }
     });
@@ -170,29 +312,19 @@
     $('potChips').replaceChildren(...(chipsOn && potOpen && potValue ? [chipStacks(potValue)] : []));
     $('felt').classList.toggle('chips-on', chipsOn);
     const turn = v.players.find(p => p.seat === v.turnSeat);
-    const ready = v.players.filter(p => !p.sitOut && !p.skip && (p.chips > 0 || v.settings.topUp
-      || Bot.isBot(game.players.find(x => x.seat === p.seat).id))).length;
+    const ready = v.players.filter(p => !p.sitOut && !p.skip && (p.chips > 0 || practice)).length;
     $('message').textContent = turn ? turn.name + "'s turn"
       : v.results ? v.results.map(r => r.name + ' wins ' + r.amount + (r.hand ? ' with ' + r.hand.toLowerCase() : '')).join(' · ')
       : ready < 2 ? (v.players.length < 2 ? 'Waiting for at least 2 players' : 'Not enough players: top someone up or bring them back in') : 'Ready when you are';
     $('deal').hidden = playing;
-    $('deal').disabled = ready < 2;
+    $('deal').disabled = ready < 2 || !!(!practice && !playing && outstanding());
+    $('practice').hidden = !practice;
+    $('bankNote').textContent = bankNote || (!practice && !playing && unsaved.length ? 'Saving the hand…' : '');
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
     $('join').classList.toggle('compact', v.handNo > 0);
-    $('setup').hidden = v.handNo > 0;
-    $('offers').replaceChildren(...v.players.filter(p => p.offer).map(p => {
-      const box = el('div', 'offer'), usual = game.settings.startChips, gap = p.offer - usual;
-      box.append(el('div', '', p.name + ' had ' + p.offer + ' last time. This lobby starts at ' + usual + ' (' + (gap > 0 ? '+' : '') + gap + ').'));
-      const row = el('div', 'row'), keep = el('button', 'small primary', 'Carry on with ' + p.offer), start = el('button', 'small', 'Start at ' + usual);
-      keep.onclick = () => { Poker.carryOn(game, p.seat, true); update(); };
-      start.onclick = () => { Poker.carryOn(game, p.seat, false); update(); };
-      row.append(keep, start); box.append(row);
-      return box;
-    }));
-    const botCount = game.players.filter(p => Bot.isBot(p.id) && !p.leaving).length;
-    for (const b of document.querySelectorAll('[data-bots]')) b.classList.toggle('primary', Number(b.dataset.bots) === botCount);
-    for (const [field, k] of [['setupChips', 'startChips'], ['setupSb', 'sb'], ['setupBb', 'bb']])
+    for (const [field, k] of [['setupSb', 'sb'], ['setupBb', 'bb']])
       if (document.activeElement !== $(field)) $(field).value = game.settings[k];
+    $('setup').hidden = v.handNo > 0;
     shown = presence();
     const order = v.players.filter(p => p.inHand);
     $('seats').replaceChildren(...v.players.map(p => {
@@ -215,7 +347,8 @@
       seat.append(front);
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : p.sitOut ? 'Sitting out' : p.skip && !p.inHand ? 'Misses ' + p.skip + ' more' : [p.last, p.bet || ''].join(' ').trim()));
-      if (p.pending) seat.append(el('div', 'muted', '+' + p.pending + ' after this hand'));
+      const owed = practice ? p.pending : dues.filter(w => w.person === people[id]).reduce((s, w) => s + w.amount, 0);
+      if (owed) seat.append(el('div', 'muted', (owed > 0 ? '+' : '') + owed + ' after this hand'));
       seat.append(el('div', 'give', 'Manage'));
       seat.onclick = () => openSeat(p.seat);
       return seat;
@@ -261,8 +394,12 @@
   $('seatDialog').addEventListener('close', () => {
     const what = $('seatDialog').returnValue;
     if (what === 'fold') Poker.forceFold(game, selected);
-    else if (what === 'chips') { if (!Poker.addChips(game, selected, Math.min(1000000, Number($('giveAmount').value)))) return; }
-    else if (what === 'fine') { if (!Poker.takeChips(game, selected, Math.min(1000000, Number($('giveAmount').value)))) return; }
+    else if (what === 'chips' || what === 'fine') {
+      const amount = Math.floor(Math.min(1000000, Number($('giveAmount').value))), p = game.players.find(x => x.seat === selected);
+      if (!p || !(amount > 0)) return;
+      if (practice) (what === 'chips' ? Poker.addChips : Poker.takeChips)(game, selected, amount);
+      else if (people[p.id]) dues.push({ person: people[p.id], amount: what === 'chips' ? amount : -amount, ref: crypto.randomUUID() });
+    }
     else if (what === 'sit') { const p = game.players.find(x => x.seat === selected); if (p) Poker.sitOut(game, selected, !(p.sitOut || p.skip)); }
     else if (what === 'miss1' || what === 'miss3') Poker.missHands(game, selected, what === 'miss1' ? 1 : 3);
     else if (what === 'button') Poker.buttonTo(game, selected);
@@ -280,50 +417,41 @@
     update();
   });
 
-  function applySettings(chips, small, big) {
+  function applySettings(small, big) {
     const num = (value, k, min) => Math.max(min, Math.floor(Number(value)) || game.settings[k]);
     const sb = num(small, 'sb', 1);
     game.settings.sb = sb; game.settings.bb = num(big, 'bb', sb);
-    Poker.setStartChips(game, num(chips, 'startChips', 10));
   }
-  for (const field of ['setupChips', 'setupSb', 'setupBb']) $(field).addEventListener('change', () => {
-    applySettings($('setupChips').value, $('setupSb').value, $('setupBb').value);
+  for (const field of ['setupSb', 'setupBb']) $(field).addEventListener('change', () => {
+    applySettings($('setupSb').value, $('setupBb').value);
     update();
   });
   $('giveAmount').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('seatDialog').close('chips'); } });
   $('openSettings').onclick = () => {
-    for (const k of ['startChips', 'sb', 'bb', 'timer', 'blindsEvery']) $(k).value = game.settings[k];
-    for (const k of ['hints', 'showChips', 'topUp']) $(k).checked = game.settings[k];
+    for (const k of ['sb', 'bb', 'timer', 'blindsEvery']) $(k).value = game.settings[k];
+    for (const k of ['hints', 'showChips']) $(k).checked = game.settings[k];
     $('settings').returnValue = 'cancel';
     $('settings').showModal();
   };
   $('settings').addEventListener('close', () => {
     const what = $('settings').returnValue;
-    if (what === 'save') {
-      applySettings($('startChips').value, $('sb').value, $('bb').value);
-      for (const k of ['timer', 'blindsEvery']) game.settings[k] = Number($(k).value);
-      for (const k of ['hints', 'showChips', 'topUp']) game.settings[k] = $(k).checked;
-      clockKey = '';
-    }
-    else if (what === 'reset' && confirm('Reset all scores? Everyone goes back to the starting chips.')) {
-      const fresh = Poker.createGame(game.settings); // all-time scores go too
-      moves.forEach(m => clearTimeout(m.timer)); moves.clear();
-      game.players.filter(p => !p.leaving).forEach(p => Poker.addPlayer(fresh, p.id, p.name));
-      game = fresh;
-    } else return;
+    if (what !== 'save') return;
+    applySettings($('sb').value, $('bb').value);
+    for (const k of ['timer', 'blindsEvery']) game.settings[k] = Number($(k).value);
+    for (const k of ['hints', 'showChips']) game.settings[k] = $(k).checked;
+    clockKey = '';
     update();
   });
   $('openScores').onclick = () => {
     const rows = Poker.scores(game).map(r => {
       const tr = el('tr');
-      tr.append(el('td', '', r.name), el('td', '', r.chips), el('td', '', (r.net > 0 ? '+' : '') + r.net), el('td', '', (r.allTime > 0 ? '+' : '') + r.allTime), el('td', '', r.wins + ' of ' + r.hands));
+      tr.append(el('td', '', r.name), el('td', '', r.chips), el('td', '', (r.net > 0 ? '+' : '') + r.net), el('td', '', r.wins + ' of ' + r.hands));
       return tr;
     });
     $('scoreRows').replaceChildren(...rows);
     $('scores').showModal();
   };
 
-  for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { setBots(Number(b.dataset.bots)); update(); };
   $('deal').onclick = () => { try { Bot.rebuy(game); Poker.startHand(game); } catch (e) { $('message').textContent = e.message; return; } update(); };
 
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
@@ -331,5 +459,5 @@
 
   if (setup) setBots(setup.bots);
   save(); // keeps the same table code next time, even if nobody has joined yet
-  showJoin(); armClock(); render(); connect(); keepAwake(); runBots();
+  showJoin(); armClock(); render(); connect(); keepAwake(); runBots(); sync();
 })();

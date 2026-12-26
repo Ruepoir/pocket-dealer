@@ -69,7 +69,7 @@
   function addPlayer(g, id, name, isConnected) {
     const existing = g.players.find(p => p.id === id);
     if (existing) { existing.leaving = false; return existing; }
-    name = String(name || '').trim().slice(0, 14) || 'Player ' + (g.nextSeat + 1);
+    name = String(name || '').trim().slice(0, 16) || 'Player ' + (g.nextSeat + 1);
     const same = g.players.find(p => nameKey(p.name) === nameKey(name));
     if (same) {
       // Same person on another device or app: hand over the seat, but never from someone still connected.

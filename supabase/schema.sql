@@ -20,6 +20,8 @@ create table lobbies (id uuid primary key default gen_random_uuid(), house int n
 -- One seat per person, so the same chips can never be on two tables.
 create table seats (person uuid primary key references people on delete cascade, lobby uuid not null references lobbies on delete cascade, stack int not null check (stack >= 0));
 create table hands (lobby uuid references lobbies on delete cascade, hand int, primary key (lobby, hand));
+-- Top ups and penalties already applied, so a repeated request changes nothing.
+create table adjustments (ref uuid primary key);
 create table ledger (id bigserial primary key, person uuid not null references people on delete cascade, delta int not null, reason text not null, at timestamptz not null default now());
 
 alter table houses enable row level security;
@@ -30,6 +32,7 @@ alter table lobbies enable row level security;
 alter table seats enable row level security;
 alter table hands enable row level security;
 alter table ledger enable row level security;
+alter table adjustments enable row level security;
 
 create function _err(code text) returns jsonb language sql immutable as $$ select jsonb_build_object('error', code) $$;
 create function _who(p_token uuid) returns people language sql stable security definer set search_path = public as $$
@@ -183,7 +186,7 @@ begin
 end $$;
 
 -- Dealer top up (positive) or penalty (negative). A penalty stops at zero.
-create function adjust(p_token uuid, p_person uuid, p_amount int) returns jsonb language plpgsql security definer set search_path = public as $$
+create function adjust(p_token uuid, p_person uuid, p_amount int, p_ref uuid default null) returns jsonb language plpgsql security definer set search_path = public as $$
 declare d people := _who(p_token); p people; s int; a int;
 begin
   if d.id is null then return _err('not_signed_in'); end if;
@@ -191,6 +194,10 @@ begin
   select * into p from people where id = p_person and house = d.house and role = 'player' for update;
   if p.id is null then return _err('not_seated'); end if;
   select stack into s from seats where person = p.id;
+  if exists (select 1 from adjustments where ref = p_ref) then
+    return jsonb_build_object('applied', 0, 'balance', p.balance, 'stack', s);
+  end if;
+  if p_ref is not null then insert into adjustments values (p_ref); end if;
   a := greatest(p_amount, -coalesce(s, p.balance));
   update people set balance = balance + a where id = p.id;
   update seats set stack = stack + a where person = p.id;
@@ -203,4 +210,4 @@ revoke all on all tables in schema public from anon, authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function join_house(text, text, text), me(uuid), history(uuid, int), leaderboard(uuid),
   reset_pin(uuid, uuid, text), open_table(uuid, uuid), ticket(uuid), sit(uuid, uuid, uuid, boolean),
-  leave_table(uuid, uuid, uuid), settle(uuid, uuid, int, jsonb), adjust(uuid, uuid, int) to anon, authenticated;
+  leave_table(uuid, uuid, uuid), settle(uuid, uuid, int, jsonb), adjust(uuid, uuid, int, uuid) to anon, authenticated;

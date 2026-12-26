@@ -41,13 +41,15 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   try {
     await signInChecks(t);
     await gameListChecks(t);
+    await tableChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
+    if (errors.length) console.log('page errors:', errors);
     await browser.close(); site.close(); bank.close();
     setTimeout(() => process.exit(process.exitCode || 0), 100);
   }
-})().catch(e => { console.error(e.message || e); process.exit(1); });
+})().catch(e => { console.error(e.stack || e); process.exit(1); });
 
 async function signInChecks({ open, signIn, text, padSize }) {
   const asha = await open();
@@ -98,4 +100,91 @@ async function gameListChecks({ open, signIn, text, padSize }) {
   await pad.click('[data-game=poker] .thumb');
   assert.ok(await pad.locator('#openTable').isVisible());
   assert.ok(await pad.locator('#openAi').isHidden() && await pad.locator('#openJoin').isHidden());
+}
+
+async function until(what, check, ms = 20000) {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+    await new Promise(ok => setTimeout(ok, 100));
+  }
+}
+async function tableChecks({ open, signIn, text, bank, home, padSize }) {
+  const q = sql => bank.db.sql(sql);
+  const balance = async n => (await q(`select balance from people where name = '${n}'`))[0].balance;
+  const lines = async reason => (await q(`select count(*)::int as n from ledger where reason = '${reason}'`))[0].n;
+
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  const newLobby = async bots => {
+    await pad.click('[data-game=poker] .thumb'); await pad.click('#openTable');
+    await pad.selectOption('#setupForm select[name=bots]', String(bots));
+    await pad.click('#setupForm button.primary');
+    await text(pad, '#status', 'Table open');
+    return pad.textContent('#code');
+  };
+  const room = await newLobby(0);
+  const phone = async name => {
+    const p = await open();
+    await signIn(p, name, '1234');
+    await p.waitForSelector('#games .game');
+    await p.goto(home + 'play.html?room=' + room);
+    return p;
+  };
+  const cara = await phone('Cara'), dev = await phone('Dev'), phones = [cara, dev];
+  await until('two seats', async () => await pad.locator('.seat').count() === 2);
+  const stack = async n => parseInt(await pad.locator('.seat', { hasText: n }).locator('.stack').textContent(), 10);
+  const dealReady = () => until('Deal', () => pad.locator('#deal').isEnabled().then(on => on && pad.locator('#deal').isVisible()));
+  const deal = async () => { await dealReady(); await pad.click('#deal'); };
+  const foldOut = async (who = phones) => {
+    await until('the hand to end', async () => {
+      for (const p of who) if (await p.locator('#fold').isVisible()) await p.click('#fold').catch(() => {});
+      return pad.locator('#deal').isVisible();
+    }, 60000);
+  };
+  const matches = () => until('bank to match the table', async () => await balance('Cara') === await stack('Cara') && await balance('Dev') === await stack('Dev'));
+
+  await deal(); await foldOut(); await dealReady(); await matches();
+  assert.equal(await balance('Cara') + await balance('Dev'), 2000);
+  assert.equal(await lines('Poker'), 2);
+
+  await deal(); bank.loseNextReply(); await foldOut(); await dealReady(); await matches();
+  assert.equal(await lines('Poker'), 4, 'a lost reply must not pay twice');
+
+  await deal(); bank.down(true); await foldOut();
+  await text(pad, '#bankNote', "The bank can't be reached");
+  assert.ok(await pad.locator('#deal').isDisabled());
+  bank.down(false); await dealReady(); await matches();
+  assert.equal(await lines('Poker'), 6);
+
+  await deal(); bank.down(true); await foldOut();
+  await pad.reload(); bank.down(false);
+  await until('the hand saved after a reload', async () => await lines('Poker') === 8);
+  await text(pad, '#status', 'Table open');
+  await until('phones back', async () => await pad.locator('.seat.offline').count() === 0, 40000);
+  await matches();
+
+  await deal();
+  const before = await balance('Cara');
+  await pad.locator('.seat', { hasText: 'Cara' }).click();
+  await pad.fill('#giveAmount', '100');
+  await pad.click('#seatDialog button[value=chips]');
+  await pad.waitForTimeout(500);
+  assert.equal(await lines('Top up'), 0, 'no top up in the middle of a hand');
+  assert.equal(await balance('Cara'), before);
+  await foldOut(); await dealReady(); await matches();
+  assert.equal(await lines('Top up'), 1);
+
+  await pad.goto(home);
+  const practiceRoom = await newLobby(3);
+  assert.equal(practiceRoom, room);
+  await text(pad, '#practice', "Practice: chips don't count");
+  for (const p of phones) await p.close();
+  const was = await balance('Cara');
+  const again = await phone('Cara');
+  await until('four seats', async () => await pad.locator('.seat').count() === 4);
+  await deal(); await foldOut([again]);
+  assert.equal(await balance('Cara'), was);
+  assert.equal(await lines('Poker'), 10);
+  await again.close(); await pad.close();
 }
