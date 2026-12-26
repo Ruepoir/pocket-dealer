@@ -39,13 +39,23 @@ const UI = (() => {
       }), button('Clear', () => { stake = 0; redraw(); }, 'small')));
   }
 
+  /* Chips lying on the felt: a small pile with the figure under it. */
+  const pot = (amount, note) => {
+    const spot = div('betspot' + (amount ? ' live' : ''));
+    if (amount) spot.append(chipStacks(amount));
+    spot.append(el('span', 'betfig', amount ? 'Bet ' + amount : note || ''));
+    return spot;
+  };
+
   function blackjack(v, send, host, redraw) {
-    const dealer = div('zone', el('div', 'muted', v.dealer.length ? 'Dealer: ' + v.dealerTotal : 'Dealer'), cards(v.dealer));
-    const hands = div('roster', ...v.hands.map((h, i) => div('seat' + (v.turn && v.turn.hand === i ? ' turn' : ''),
-      el('div', 'name ' + plateOf(v, h.id), nameOf(v, h.id)), cards(h.cards, 'small-cards'),
+    const dealer = div('zone', el('div', 'tag', v.dealer.length ? 'Dealer: ' + v.dealerTotal : 'Dealer'),
+      v.dealer.length ? cards(v.dealer) : div('cards', cardEl(), cardEl()));
+    const rules = div('felt-print', el('span', '', 'Blackjack pays 3 to 2'), el('small', '', 'Dealer stands on 17'));
+    const hands = div('roster', ...v.hands.map((h, i) => div('seat hand' + (v.turn && v.turn.hand === i ? ' turn' : '') + (h.total > 21 ? ' bust' : ''),
+      cards(h.cards, 'small-cards'), el('div', 'name ' + plateOf(v, h.id), nameOf(v, h.id)),
       el('div', 'stack', h.total + (h.total > 21 ? ' bust' : '') + ' · bet ' + h.bet + (h.won === undefined ? '' : ' · ' + signed(h.won))))));
     const betting = v.phase !== 'play';
-    const waiting = betting && v.players.length ? roster(v, p => el('div', 'muted', v.phase === 'bet' && v.bets[p.id] ? 'Bet ' + v.bets[p.id] : '')) : null;
+    const waiting = betting && v.players.length ? roster(v, p => pot(v.phase === 'bet' && v.bets[p.id], 'no bet')) : null;
     const controls = [];
     if (host) {
       if (betting) controls.push(button(v.round ? 'Deal next hand' : 'Deal', () => send({ type: 'deal' }), 'primary wide'));
@@ -57,18 +67,27 @@ const UI = (() => {
         controls.push(stakeBox(v, redraw));
         if (v.solo) controls.push(button('Bet ' + stake + ' and deal', () => send({ type: 'deal', amount: stake }), 'primary wide', !stake));
         else controls.push(button(placed ? 'Bet ' + placed + ' placed. Change to ' + stake : 'Place bet of ' + stake, () => send({ type: 'bet', amount: stake }), 'primary wide', !stake));
-      } else if (v.can) controls.push(div('row', button('Hit', () => send({ type: 'hit' }), 'primary'), button('Stand', () => send({ type: 'stand' })),
+      } else if (v.can) controls.push(div('row moves', button('Hit', () => send({ type: 'hit' }), 'primary'), button('Stand', () => send({ type: 'stand' })),
         v.can.double && button('Double', () => send({ type: 'double' })), v.can.split && button('Split', () => send({ type: 'split' }))));
       else controls.push(line('Waiting for ' + nameOf(v, v.turn.id)));
     }
-    return div('game-blackjack', dealer, v.hands.length ? hands : waiting, v.phase === 'done' && results(v), ...controls);
+    const table = div('felt-table bj', dealer, rules, v.hands.length ? hands : waiting, v.phase === 'done' && results(v));
+    return div('game-blackjack', table, ...controls);
   }
 
   const OUTSIDE = [['low', '1-18'], ['even', 'Even'], ['red', 'Red'], ['black', 'Black'], ['odd', 'Odd'], ['high', '19-36'],
-    ['d1', '1st 12'], ['d2', '2nd 12'], ['d3', '3rd 12'], ['c1', 'Column 1'], ['c2', 'Column 2'], ['c3', 'Column 3']];
+    ['d1', '1st 12'], ['d2', '2nd 12'], ['d3', '3rd 12'], ['c1', '2 to 1'], ['c2', '2 to 1'], ['c3', '2 to 1']];
+  let spunRound = -1; // so the wheel turns once for each spin, not on every redraw
   function roulette(v, send, host, redraw) {
     const colour = Rules.roulette.colour;
-    const ball = v.number === null ? null : el('div', 'ball ' + colour(v.number) + ' spun', String(v.number));
+    const spin = Art.node('spin', Art.wheel()), done = v.number !== null;
+    if (done) {
+      const end = Art.turnTo(v.number) + 'deg';
+      spin.style.setProperty('--end', end);
+      spin.classList.add(spunRound === v.round ? 'stopped' : 'going');
+      spunRound = v.round;
+    }
+    const wheel = div('wheel', spin, el('i', 'marker'), done && el('div', 'ball ' + colour(v.number), String(v.number)));
     const past = div('past', ...v.history.map(n => el('span', colour(n), String(n))));
     const mineBets = v.bets[v.you] || {}, total = Object.values(mineBets).reduce((a, b) => a + b, 0);
     const controls = [];
@@ -85,35 +104,46 @@ const UI = (() => {
         if (n) b.append(el('i', '', String(n)));
         return b;
       };
+      const outside = (from, to, cls) => div('outside ' + cls, ...OUTSIDE.slice(from, to).map(([on, text]) => cell(on, text, on)));
       controls.push(stakeBox(v, redraw),
         el('div', 'muted', 'Tap where the stake goes' + (v.max < 1e6 ? ' (up to ' + v.max + ' a spin)' : '')),
-        div('numbers', cell('n0', '0', 'green zero'), ...Array.from({ length: 36 }, (_, i) => cell('n' + (i + 1), String(i + 1), colour(i + 1)))),
-        div('outside', ...OUTSIDE.map(([on, text]) => cell(on, text, on))));
+        div('layout', div('numbers', cell('n0', '0', 'green zero'), ...Array.from({ length: 36 }, (_, i) => cell('n' + (i + 1), String(i + 1), colour(i + 1)))),
+          outside(9, 12, 'columns'), outside(6, 9, 'dozens'), outside(0, 6, 'evens')));
       if (v.phase === 'bet' && total) controls.push(div('row', button('Clear bets', () => send({ type: 'clear' }), 'small'),
         v.solo && button('Spin (' + total + ' bet)', () => send({ type: 'spin' }), 'primary')));
     }
-    return div('game-roulette', ball, past, v.phase === 'done' && results(v), ...controls);
+    return div('game-roulette', wheel, past, v.phase === 'done' && results(v), ...controls);
   }
-  const label = on => on[0] === 'n' ? 'No. ' + on.slice(1) : (OUTSIDE.find(o => o[0] === on) || [on, on])[1];
+  const label = on => on[0] === 'n' ? 'No. ' + on.slice(1) : on[0] === 'c' ? 'Column ' + on[1] : (OUTSIDE.find(o => o[0] === on) || [on, on])[1];
 
   function higher(v, send, host, redraw) {
-    const shown = v.card ? [v.card, ...(v.next ? [v.next] : [])] : [null];
+    const card = v.card ? cardEl(v.card) : cardEl(null, true);
+    const next = v.next ? enter(cardEl(v.next), 'flip') : el('div', 'card empty', '?');
+    const arrow = v.next ? (v.result && v.result[0].delta > 0 ? 'win' : 'lose') : '';
+    const table = div('felt-table hl', div('pile-deck', cardEl(null, true)),
+      div('duo', div('slot', el('div', 'tag', 'This card'), card), el('div', 'arrows ' + arrow, '⇅'), div('slot', el('div', 'tag', 'Next card'), next)),
+      v.phase === 'done' && results(v));
     const controls = [];
-    if (v.phase === 'play') controls.push(line('Stake ' + v.bet + '. Is the next card higher or lower? A tie loses.'),
-      div('row', button('Higher' + (v.back.higher ? ' · pays ' + v.back.higher : ''), () => send({ type: 'guess', dir: 'higher' }), 'primary', !v.back.higher),
-        button('Lower' + (v.back.lower ? ' · pays ' + v.back.lower : ''), () => send({ type: 'guess', dir: 'lower' }), 'primary', !v.back.lower)));
-    else controls.push(stakeBox(v, redraw), button('Bet ' + stake + ' and turn a card', () => send({ type: 'deal', amount: stake }), 'primary wide', !stake));
-    return div('game-higher', div('zone', cards(shown, 'big')), v.phase === 'done' && results(v), ...controls);
+    if (v.phase === 'play') {
+      const call = (dir, word, mark) => button('', () => send({ type: 'guess', dir }), 'call-' + dir, !v.back[dir]);
+      const up = call('higher', 'Higher'), down = call('lower', 'Lower');
+      up.append(el('b', '', '▲ Higher'), el('small', '', v.back.higher ? 'pays ' + v.back.higher : 'no card is higher'));
+      down.append(el('b', '', '▼ Lower'), el('small', '', v.back.lower ? 'pays ' + v.back.lower : 'no card is lower'));
+      controls.push(line('Stake ' + v.bet + '. A tie loses.'), div('row calls', up, down));
+    } else controls.push(stakeBox(v, redraw), button('Bet ' + stake + ' and turn a card', () => send({ type: 'deal', amount: stake }), 'primary wide', !stake));
+    return div('game-higher', table, ...controls);
   }
 
+  let racedRound = -1;
   function horses(v, send, host, redraw) {
-    const done = v.phase === 'done';
+    const done = v.phase === 'done', live = done && racedRound !== v.round;
+    if (done) racedRound = v.round;
     const track = div('track', ...v.names.map((name, i) => {
       const place = done ? v.order.indexOf(i) : -1;
-      const horse = el('span', 'horse' + (done ? ' run' : ''), '🐎');
-      if (done) { horse.style.setProperty('--end', (100 - place * 9) + '%'); horse.style.animationDuration = (2 + place * 0.25) + 's'; }
+      const horse = Art.node('horse' + (done ? (live ? ' run' : ' home') : ''), Art.horse(i));
+      if (done) { horse.style.setProperty('--end', (100 - place * 8) + '%'); horse.style.animationDuration = (2.2 + place * 0.3) + 's'; }
       const backers = v.phase === 'bet' || done ? Object.entries(v.bets).filter(([, b]) => b.horse === i).map(([id, b]) => nameOf(v, id) + ' ' + b.amount) : [];
-      const lane = div('lane' + (place === 0 ? ' first' : ''), el('b', '', name + (place === 0 ? ' wins!' : '')), div('course', horse), el('small', '', backers.join(', ')));
+      const lane = div('lane' + (place === 0 ? ' first' : ''), el('b', '', name + (place === 0 ? ' wins!' : '')), el('small', '', backers.join(', ')), div('course', horse));
       if (!host && mine(v)) {
         lane.classList.add('pickable');
         if (picked === i) lane.classList.add('chosen');
@@ -121,7 +151,7 @@ const UI = (() => {
       }
       return lane;
     }));
-    const pot = v.phase === 'bet' ? Object.values(v.bets).reduce((n, b) => n + b.amount, 0) : 0;
+    const pool = v.phase === 'bet' ? Object.values(v.bets).reduce((n, b) => n + b.amount, 0) : 0;
     const controls = [];
     if (host) controls.push(button('Start the race', () => send({ type: 'race' }), 'primary wide', done ? true : Object.keys(v.bets).length < 2),
       done && line('Ask someone to place a bet for the next race.'),
@@ -132,7 +162,7 @@ const UI = (() => {
         () => send({ type: 'bet', horse: picked, amount: stake }), 'primary wide', picked === null || !stake),
         bet && line('You backed ' + v.names[bet.horse] + ' with ' + bet.amount));
     }
-    return div('game-horses', pot ? line('Pot ' + pot) : null, track, done && results(v), ...controls);
+    return div('game-horses', el('div', 'marquee', pool ? 'Pot ' + pool : 'The Emerald Stakes'), track, done && results(v), ...controls);
   }
 
   /* The parts chess and Battleships share: places, the agreed stake and the result. */
@@ -190,26 +220,52 @@ const UI = (() => {
     return div('game-chess', ...parts, v.phase === 'play' && v.check && line('Check!'), extra);
   }
 
+  /* Ships are straight runs of squares, so each can be drawn as one picture laid over them. */
+  function wornFleet() { const f = (store.get('pd-wearing') || {}).fleet; return /^fleet-[a-z]+$/.test(f) ? f : ''; }
+  function hull(cells, set, cls) {
+    const c = [...cells].sort((a, b) => a - b), down = c.length > 1 && c[1] - c[0] === 10;
+    const d = Art.node('hull ' + (cls || ''), Art.ship(set, c.length, down));
+    d.style.gridArea = `${Math.floor(c[0] / 10) + 1} / ${c[0] % 10 + 1} / span ${down ? c.length : 1} / span ${down ? 1 : c.length}`;
+    return d;
+  }
+  /* The sunk squares arrive in one list; split it back into ships, longest first. */
+  function runs(list) {
+    const left = new Set(list), out = [];
+    for (const c of [...list].sort((a, b) => a - b)) {
+      if (!left.has(c)) continue;
+      const step = c % 10 < 9 && left.has(c + 1) ? 1 : 10, run = [];
+      for (let x = c; left.has(x) && run.length < 5; x += step) { run.push(x); left.delete(x); if (step === 1 && x % 10 === 9) break; }
+      out.push(run);
+    }
+    return out;
+  }
   function battleships(v, send, host) {
-    const seated = v.seats.includes(v.you);
-    const grid = (cls, paint, fire) => div('sea ' + cls, ...[...Array(100).keys()].map(i => {
-      const b = button('', () => fire(i), 'sq ' + paint(i), !fire);
-      b.dataset.sq = i;
-      return b;
-    }));
-    const fleetGrid = shots => grid('own', i => (v.ships.some(s => s.includes(i)) ? 'ship ' : '') + mark(shots, [], i), null);
+    const seated = v.seats.includes(v.you), set = wornFleet();
+    const grid = (cls, paint, fire, ships) => {
+      const sea = div('sea ' + cls, ...[...Array(100).keys()].map(i => {
+        const b = button('', () => fire(i), 'sq ' + paint(i), !fire);
+        b.dataset.sq = i;
+        b.style.gridArea = `${Math.floor(i / 10) + 1} / ${i % 10 + 1}`;
+        return b;
+      }));
+      sea.append(...(ships || []));
+      return sea;
+    };
+    const fleetGrid = shots => grid('own', i => (v.ships.some(s => s.includes(i)) ? 'ship ' : '') + mark(shots, [], i), null, v.ships.map(s => hull(s, set)));
     const mark = (shots, sunk, i) => { const s = shots.find(x => x[0] === i); return !s ? '' : sunk.includes(i) ? 'sunk' : s[1] ? 'hit' : 'miss'; };
+    const wrecks = sunk => runs(sunk).map(r => hull(r, '', 'wreck'));
+    const title = text => el('div', 'sea-title', text);
     const boards = [];
     const meSeat = v.seats.indexOf(v.you);
     if (v.phase === 'setup') {
-      if (seated) boards.push(el('div', 'muted', 'Your ships'), fleetGrid([]));
+      if (seated) boards.push(title('Your ships'), fleetGrid([]));
     } else if (seated) {
       const me = v.seas[meSeat], them = v.seas[1 - meSeat], myTurn = v.phase === 'play' && v.turn === meSeat;
-      boards.push(el('div', 'muted', 'Their sea · ' + me.left + ' ships left'),
-        grid('theirs', i => mark(me.shots, me.sunk, i), myTurn ? i => { if (!me.shots.some(x => x[0] === i)) send({ type: 'fire', cell: i }); } : null),
-        el('div', 'muted', 'Your ships · ' + them.left + ' left'), fleetGrid(them.shots));
+      boards.push(title('Their sea · ' + me.left + ' ships left'),
+        grid('theirs' + (myTurn ? ' aiming' : ''), i => mark(me.shots, me.sunk, i), myTurn ? i => { if (!me.shots.some(x => x[0] === i)) send({ type: 'fire', cell: i }); } : null, wrecks(me.sunk)),
+        title('Your ships · ' + them.left + ' left'), fleetGrid(them.shots));
     } else {
-      v.seas.forEach(s => boards.push(el('div', 'muted', nameOf(v, s.id) + "'s shots"), grid('watch', i => mark(s.shots, s.sunk, i), null)));
+      v.seas.forEach(s => boards.push(title(nameOf(v, s.id) + "'s shots"), grid('watch', i => mark(s.shots, s.sunk, i), null, wrecks(s.sunk))));
     }
     const shuffle = button('Shuffle my ships', () => send({ type: 'shuffle' }), 'small');
     return div('game-battleships', ...duel(v, send, host, boards, shuffle, v.seats[v.turn]));

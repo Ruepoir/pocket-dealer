@@ -212,7 +212,7 @@
   /* ---- The shop ---- */
   $('openShop').onclick = () => { $('shopNote').textContent = 'Asking the bank…'; $('shopDialog').showModal(); listShop(); };
   $('closeShop').onclick = () => { $('shopDialog').close(); show(); };
-  const KINDS = { chips: 'Chip set', fleet: 'Battleships set', plate: 'Nameplate' };
+  let tab = 'chips';
   async function shopCall(fn, args) {
     try { return await Bank.call(fn, Object.assign({ p_token: getAccount().token }, args)); }
     catch (e) { if (e.code === 'not_signed_in') signOut(); $('shopNote').textContent = e.message; return null; }
@@ -223,11 +223,15 @@
     $('shopNote').textContent = say;
     $('shopChips').textContent = got.balance + ' chips to spend';
     wear(Object.fromEntries(got.items.filter(i => i.worn).map(i => [i.kind, i.id])));
-    $('shopItems').replaceChildren(...got.items.map(i => {
-      const row = el('div', 'item r-' + i.rarity.toLowerCase());
-      const swatch = i.kind === 'chips' ? el('div', 'swatch ' + i.id) : i.kind === 'fleet' ? el('div', 'swatch ' + i.id) : el('div', 'plate ' + i.id, getAccount().name);
-      if (i.kind === 'chips') swatch.append(chipEl(5), chipEl(25), chipEl(100));
-      if (i.kind === 'fleet') swatch.append(...[1, 1, 1, 0].map(on => el('span', on ? 'ship' : 'water')));
+    $('shopItems').replaceChildren(...got.items.filter(i => i.kind === tab).map(i => {
+      const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : ''));
+      const art = el('div', 'stage-art');
+      if (i.kind === 'chips') {
+        const swatch = el('div', 'swatch ' + i.id);
+        swatch.append(chipEl(5), chipEl(100), chipEl(25));
+        art.append(swatch);
+      } else if (i.kind === 'fleet') art.append(Art.node('swatch sea-swatch ' + i.id, Art.ship(i.id, 3)));
+      else art.append(el('div', 'plate ' + i.id, getAccount().name));
       const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy for ' + i.price);
       act.type = 'button';
       act.dataset.item = i.id;
@@ -237,10 +241,16 @@
         if (!confirm('Buy ' + i.name + ' for ' + i.price + ' chips?')) return;
         if (await shopCall('buy', { p_item: i.id })) listShop(i.name + ' is yours.');
       };
-      row.append(el('div', 'rarity', i.rarity + ' · ' + KINDS[i.kind]), el('strong', '', i.name), swatch, act);
+      row.append(art, el('strong', '', i.name), el('div', 'rarity', i.rarity), act);
       return row;
     }));
   }
+  for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
+    tab = b.dataset.tab;
+    for (const other of document.querySelectorAll('[data-tab]')) other.setAttribute('aria-selected', String(other === b));
+    $('shopDialog').scrollTop = 0;
+    listShop();
+  };
   $('openHistory').onclick = () => {
     $('historyDialog').showModal();
     fill('history', { p_limit: 50 }, 'historyNote', { id: 'historyRows',

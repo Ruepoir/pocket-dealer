@@ -69,8 +69,14 @@
   </dialog>
 
   <dialog id="shopDialog">
-    <h2>Shop</h2>
-    <p id="shopChips"></p>
+    <div class="shop-top">
+      <div class="shop-head"><h2>The Vault</h2><p id="shopChips"></p></div>
+      <div class="shop-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="chips" aria-selected="true">Chip sets</button>
+        <button type="button" role="tab" data-tab="fleet" aria-selected="false">Fleets</button>
+        <button type="button" role="tab" data-tab="plate" aria-selected="false">Nameplates</button>
+      </div>
+    </div>
     <p class="muted" id="shopNote" role="status"></p>
     <div id="shopItems"></div>
     <button id="closeShop" class="small">Done</button>
@@ -140,6 +146,7 @@
 <script src="bank-config.js?v=15"></script>
 <script src="bank.js?v=15"></script>
 <script src="common.js?v=15"></script>
+<script src="art.js?v=15"></script>
 <script src="games.js?v=15"></script>
 <script src="start.js?v=15"></script>
 <script src="tutorial.js?v=15"></script>
