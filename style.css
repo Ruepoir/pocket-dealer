@@ -329,3 +329,103 @@ dialog h2 { text-align: center; margin: 6px 0 14px; }
 .game .thumb b { display: block; margin-top: 4px; }
 .game .thumb:disabled { opacity: .55; }
 .game .muted { margin: 0; }
+
+/* Table games */
+#gift { color: #f2c14e; font-weight: 700; }
+#gift:empty { display: none; }
+.room { text-align: center; }
+.room header { text-align: left; }
+.room #join { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 4px 0; }
+.room #join[hidden] { display: none; }
+.room #code { font-size: 34px; font-weight: 800; letter-spacing: 4px; color: #f2c14e; }
+#stage { max-width: 760px; margin: 0 auto; padding: 0 10px; }
+#stage .row { justify-content: center; flex-wrap: wrap; }
+#stage .say { margin: 6px 0; font-weight: 700; }
+.room .foot { justify-content: center; margin: 18px 0; }
+.roster { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+.roster .seat { min-width: 110px; border: 2px solid transparent; border-radius: 12px; }
+.roster .seat.turn { border-color: #f2c14e; }
+.zone { margin: 8px 0; }
+.zone .cards { justify-content: center; }
+.roster .small-cards { --w: 44px; justify-content: center; }
+.cards.big { --w: 110px; }
+.stakeBox { margin: 8px 0; }
+.stakeSum { display: block; font-size: 30px; color: #f2c14e; }
+.stakeBox input { display: block; margin: 6px auto; width: 140px; font-size: 22px; text-align: center; border-radius: 10px; border: 0; padding: 6px; }
+.numbers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 8px 0; }
+.outside { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.cell { position: relative; margin: 0; padding: 9px 2px; min-width: 0; border-radius: 6px; color: #fff; background: #0d4029; }
+.cell.red, .past .red, .ball.red { background: #b3242a; }
+.cell.black, .past .black, .ball.black { background: #17231d; }
+.cell.green, .past .green, .ball.green { background: #1d8a55; }
+.cell.zero { grid-column: 1 / -1; }
+.cell i { position: absolute; top: -4px; right: -2px; background: #f2c14e; color: #17231d; border-radius: 9px; font: 700 11px/16px system-ui; padding: 0 4px; }
+.ball { width: 96px; height: 96px; margin: 8px auto; border-radius: 50%; border: 6px solid #f2c14e; display: flex; align-items: center; justify-content: center; font-size: 38px; font-weight: 800; color: #fff; }
+.spun { animation: rolled 1s cubic-bezier(.2,.8,.3,1.1); }
+@keyframes rolled { from { transform: rotate(-900deg) scale(.3); } }
+.past { display: flex; gap: 4px; justify-content: center; min-height: 24px; }
+.past span { width: 24px; line-height: 24px; border-radius: 50%; font-size: 12px; }
+.lane { display: grid; grid-template-columns: 6.5em 1fr; gap: 0 8px; align-items: center; padding: 4px 6px; margin: 4px 0; border-radius: 10px; background: #0d4029; border: 2px solid transparent; text-align: left; }
+.lane small { grid-column: 1 / -1; opacity: .8; min-height: 1em; }
+.lane.pickable { cursor: pointer; }
+.lane.chosen, .lane.first { border-color: #f2c14e; }
+.course { position: relative; height: 30px; border-right: 4px dashed #f2c14e; margin-right: 6px; }
+.horse { position: absolute; left: 0; top: 0; font-size: 24px; transform: scaleX(-1); }
+.horse.run { left: calc(var(--end) - 28px); animation: run 2s ease-in-out; }
+@keyframes run { from { left: 0; } }
+.chessboard { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 560px, 80vh); margin: 8px auto; }
+.chessboard .sq { aspect-ratio: 1; margin: 0; padding: 0; min-width: 0; border-radius: 0; box-shadow: none; font-size: min(9vw, 52px); line-height: 1; opacity: 1; }
+.chessboard .light { background: #e9e5d8; }
+.chessboard .dark { background: #5c8f73; }
+.chessboard .sq.white { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.chessboard .sq.black { color: #111; }
+.chessboard .sq.last { background-image: linear-gradient(#f2c14e66, #f2c14e66); }
+.chessboard .sq.chosen { background: #f2c14e; }
+.chessboard .sq.target-sq { box-shadow: inset 0 0 0 4px #f2c14e; }
+.sea { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; width: min(100%, 420px); margin: 4px auto 12px; }
+.sea .sq { aspect-ratio: 1; margin: 0; padding: 0; min-width: 0; border-radius: 4px; box-shadow: none; background: var(--water, #1b5f7a); opacity: 1; }
+.sea.own { width: min(70%, 300px); }
+.sea .sq.miss { background: radial-gradient(circle, #fff 0 22%, var(--water, #1b5f7a) 26%); }
+.sea .sq.hit { background: radial-gradient(circle, #ffb000 0 30%, #c0272d 34%); }
+.sea .sq.sunk { background: #6d1217; }
+
+/* Looks unlocked by a daily streak */
+.back-sunfire .card.back { background: repeating-linear-gradient(45deg, #c2410c 0 5px, #f59e0b 5px 10px); }
+.back-diamond .card.back { background: repeating-conic-gradient(#e0f2fe 0 25%, #7dd3fc 0 50%) 0 0 / 10px 10px; }
+body.felt-aurora { background: linear-gradient(160deg, #06343a, #1d2f5c 45%, #46246b) fixed #0a1024; }
+
+/* Shop */
+#shopItems { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 12px; border: 2px solid var(--rare); background: #0d4029; text-align: center; }
+.rarity { font-size: 11px; color: var(--rare); font-weight: 700; }
+.r-common { --rare: #b8bfb9; } .r-uncommon { --rare: #5fd38a; } .r-rare { --rare: #5fa8ff; }
+.r-epic { --rare: #c084fc; } .r-legendary { --rare: #f2c14e; } .r-mythic { --rare: #ff5d73; }
+.swatch { display: flex; gap: 3px; justify-content: center; align-items: center; height: 40px; }
+.swatch .chip { width: 32px; height: 32px; }
+.swatch span { width: 22px; height: 22px; border-radius: 4px; }
+/* Chip sets recolour every chip the player sees */
+.chips-common .chip, .swatch.chips-common .chip { filter: hue-rotate(160deg); }
+.chips-uncommon .chip, .swatch.chips-uncommon .chip { filter: saturate(2.2) brightness(1.2) hue-rotate(-30deg); }
+.chips-rare .chip, .swatch.chips-rare .chip { filter: saturate(2.5) drop-shadow(0 0 4px #0ff); }
+.chips-epic .chip, .swatch.chips-epic .chip { filter: grayscale(1) brightness(.6) contrast(1.6); }
+.chips-legendary .chip, .swatch.chips-legendary .chip { filter: sepia(1) saturate(4) brightness(1.1); }
+.chips-mythic .chip, .swatch.chips-mythic .chip { filter: hue-rotate(250deg) saturate(2) drop-shadow(0 0 5px #c084fc); }
+/* Battleships sets: your ships and the sea */
+.fleet-common { --ship: #8b5a2b; --water: #1b5f7a; } .fleet-uncommon { --ship: #e8f4ff; --water: #3d7ea6; }
+.fleet-rare { --ship: #2b2118; --water: #0f6e6e; } .fleet-epic { --ship: #4d5d53; --water: #0b1f3a; }
+.fleet-legendary { --ship: #f2c14e; --water: #14345c; } .fleet-mythic { --ship: #b7fff1; --water: #1a1030; }
+.swatch .ship, .sea .sq.ship { background: var(--ship, #c9c6bd); }
+.swatch .water { background: var(--water, #1b5f7a); }
+/* Nameplates, seen by everyone at the table */
+.plate { display: inline-block; padding: 2px 12px; border-radius: 8px; font-weight: 800; border: 2px solid transparent; }
+.plate-common { background: #4b5563; } .plate-uncommon { background: linear-gradient(#c47a4a, #8a4b26); }
+.plate-rare { background: linear-gradient(#1fa46a, #0d5c3b); border-color: #8ef0c0; }
+.plate-epic { background: linear-gradient(#f97316, #b91c1c); border-color: #fde047; }
+.plate-legendary { background: linear-gradient(#f8d273, #b8860b); color: #17231d; border-color: #fff3c4; }
+.plate-mythic { background: linear-gradient(90deg, #7c3aed, #db2777, #f59e0b); border-color: #fff; box-shadow: 0 0 12px #db2777; }
+#rigRow[hidden] { display: none; }
+.rig { margin: 14px 0; }
+.roster .name { cursor: default; }
+.rig { display: none; }
+.secret .rig { display: block; }
+.home #bank + .row button { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; }

@@ -95,8 +95,8 @@
     $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
     const mine = view.players.find(p => p.seat === view.you.seat);
     if (!solo) store.set('pd-last', { room });
-    else $('dealerName').textContent = 'Practice against AI';
-    if (solo || msg.banked === false) $('dealerName').textContent += ' · chips don\'t count';
+    else $('dealerName').textContent = 'Against AI';
+    if (msg.banked === false) $('dealerName').textContent += ' · chips don\'t count';
     offerChips(msg.banked, mine);
     $('waiting').hidden = true; $('game').hidden = false;
     askAboutHints();
@@ -307,7 +307,9 @@
   };
   $('opponents').hidden = false;
   $('next').onclick = () => conn.send({ type: 'deal' });
-  const table = createSolo(solo, name, receive);
+  const table = createSolo(solo, name, receive, Bank.ready && { token: account.token,
+    call: (fn, args) => Bank.call(fn, Object.assign({ p_token: account.token }, args)) });
+  Bank.call('daily', { p_token: account.token }).then(r => wear(r.wearing)).catch(() => {});
   conn = { open: true, send: table.send };
   table.start();
 })();

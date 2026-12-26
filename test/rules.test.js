@@ -140,3 +140,26 @@ test('battleships: ships stay secret and sinking them all wins', () => {
   });
   assert.deepEqual([delta(s, 'p0'), delta(s, 'p1')], [20, -20]);
 });
+
+test('rigging: the dealer can fix the next round only, and players never see it', () => {
+  const b = table(BJ, {}, [1000, 1000]);
+  BJ.act(b, 'p0', { type: 'bet', amount: 10 }); BJ.act(b, 'p1', { type: 'bet', amount: 10 });
+  BJ.act(b, null, { type: 'rig', id: 'p1' });
+  assert.ok(!('rig' in BJ.view(b, 'p1')));
+  assert.throws(() => BJ.act(b, 'p0', { type: 'rig', id: 'p0' }));
+  BJ.act(b, null, { type: 'deal' });
+  const hand = b.hands.find(h => h.id === 'p1');
+  assert.equal(BJ.total(hand.cards), 21);
+  assert.equal(new Set([...b.deck, ...b.dealer, ...b.hands.flatMap(h => h.cards)]).size, 52);
+  assert.equal(b.rig, null);
+  const r = table(RL, {});
+  RL.act(r, 'p0', { type: 'bet', on: 'n17', amount: 1 });
+  RL.act(r, null, { type: 'rig', number: 17 }); RL.act(r, null, { type: 'spin' });
+  assert.deepEqual([r.number, r.rig], [17, null]);
+  for (let i = 0; i < 20; i++) {
+    const h = table(HR, {});
+    HR.act(h, 'p0', { type: 'bet', horse: 4, amount: 5 }); HR.act(h, 'p1', { type: 'bet', horse: 1, amount: 5 });
+    HR.act(h, null, { type: 'rig', horse: 4 }); HR.act(h, null, { type: 'race' });
+    assert.deepEqual([h.order[0], new Set(h.order).size, h.rig], [4, 6, null]);
+  }
+});

@@ -277,9 +277,9 @@
     ],
     horses: [
       ['What is horse racing?', track, ['Several horses race to the finish line.', 'Before the start, you pick one and bet chips on it.', 'This is a game for two or more people.']],
-      ['Odds', '', ['Odds say how much a horse pays if it wins.', 'A favourite is thought likely to win, so it pays less.', 'An outsider rarely wins, so it pays more.']],
-      ['The pot', '', ['In our family game, everyone’s bets go into one pot.', 'The people who picked the winner share it.', 'Once the race starts, bets cannot be changed. The horse does the rest.']],
-      ['Have a go', ask([['Which horse usually pays more if it wins?', ['The favourite', 'The outsider'], 1, 'It is less likely to win, so it pays more.'],
+      ['Who wins', '', ['Every horse here has the same chance, whatever its name.', 'So no horse is a better pick than another.', 'How much you win depends on what everyone else bet.']],
+      ['The pot', '', ['In our family game, everyone’s bets go into one pot.', 'The people who picked the winner share it. If nobody did, everyone gets their bet back.', 'Once the race starts, bets cannot be changed. The horse does the rest.']],
+      ['Have a go', ask([['Two of you picked the winner and you bet twice as much. Who gets more?', ['You', 'The other person'], 0, 'The pot is shared by how much each winner bet.'],
         ['Can you change your bet during the race?', ['Yes', 'No'], 1, 'Bets close when the race starts.']]), []],
     ],
     chess: [
@@ -298,7 +298,7 @@
     battleships: [
       ['What is Battleships?', fleet, ['Each player hides a fleet of ships on their own grid.', 'You take turns calling out a square on the other grid.',
         'The first to sink every enemy ship wins.']],
-      ['Setting up', '', ['Ships go straight across or down, never diagonally.', 'They cannot overlap or hang off the grid.',
+      ['Setting up', '', ['Ships go straight across or down, never diagonally.', 'They cannot overlap or hang off the grid.', 'Here your ships are placed for you. Press shuffle until you like the layout.',
         'A usual fleet has ships 5, 4, 3, 3 and 2 squares long.', 'Keep your grid secret.']],
       ['Taking a turn', '', ['Name a square, such as C5: column C, row 5.', 'A hit means part of a ship is there. A miss means water.',
         'A ship sinks when every one of its squares is hit.', 'After a hit, try the squares next to it.']],

@@ -20,17 +20,17 @@ const GAMES = (() => {
   return [
     { id: 'poker', name: 'Poker', multi: true, solo: true, ready: true,
       thumb: art(card(62, 50, -12, 'A', '♠', K) + card(98, 50, 12, 'K', '♥', R)) },
-    { id: 'blackjack', name: 'Blackjack', multi: true, solo: true, ready: false,
+    { id: 'blackjack', name: 'Blackjack', multi: true, solo: true, ready: true,
       thumb: art(card(56, 48, -8, 'A', '♣', K) + card(92, 52, 8, 'J', '♦', R) + `<text x="138" y="84" text-anchor="middle" font-size="22" font-weight="800" fill="${G}">21</text>`) },
-    { id: 'roulette', name: 'Roulette', multi: true, solo: true, ready: false, thumb: art(wheel()) },
-    { id: 'higher', name: 'Higher or Lower', multi: false, solo: true, ready: false,
+    { id: 'roulette', name: 'Roulette', multi: true, solo: true, ready: true, thumb: art(wheel()) },
+    { id: 'higher', name: 'Higher or Lower', multi: false, solo: true, ready: true,
       thumb: art(card(80, 48, 0, '7', '♥', R) + `<path d="M36 26l14 22H22zM124 70l-14-22h28z" fill="${G}"/>`) },
-    { id: 'horses', name: 'Horse racing', multi: true, solo: false, ready: false,
+    { id: 'horses', name: 'Horse racing', multi: true, solo: false, ready: true,
       thumb: art(`<path d="M0 66h160M0 80h160" stroke="${W}" stroke-width="2" opacity=".5"/><path d="M128 18v44" stroke="${W}" stroke-width="3"/><path d="M128 18h22v16h-22z" fill="${G}"/>` +
         `<path d="M38 62l8-16 24-3 10-16 16 3-9 7-4 19-7 1-3-10-20 2-7 15z" fill="${G}"/>`) },
-    { id: 'chess', name: 'Chess', multi: true, solo: false, ready: false,
+    { id: 'chess', name: 'Chess', multi: true, solo: false, ready: true,
       thumb: art(board((r, c) => (r + c) % 2 ? '#0b3d2a' : '#e9e5d8', `<text x="80" y="68" text-anchor="middle" font-size="58" fill="${G}">♞&#xFE0E;</text>`)) },
-    { id: 'battleships', name: 'Battleships', multi: true, solo: false, ready: false,
+    { id: 'battleships', name: 'Battleships', multi: true, solo: false, ready: true,
       thumb: art(board(() => '#1b5f7a', `<path d="M44 30h72M44 48h72M44 66h72M62 12v72M80 12v72M98 12v72" stroke="#ffffff55"/><rect x="47" y="50" width="48" height="14" rx="7" fill="${W}"/><circle cx="107" cy="21" r="6" fill="${R}"/>`)) },
   ];
 })();

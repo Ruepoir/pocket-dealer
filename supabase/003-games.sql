@@ -1,6 +1,6 @@
 -- Daily streak, Monday top-up, solo games with a daily cap, and settling every table game. Run after 002.
 alter table people add column won_day date, add column won int not null default 0,
-  add column streak int not null default 0, add column streak_day date, add column topup_week date;
+  add column streak int not null default 0, add column best_streak int not null default 0, add column streak_day date, add column topup_week date;
 -- One solo round: the stake is taken when it starts and whatever comes back is paid when it ends.
 create table rounds (id uuid primary key, person uuid not null references people on delete cascade,
   game text not null, stake int not null, payout int, at timestamptz not null default now());
@@ -13,26 +13,82 @@ create function _title(g text) returns text language sql immutable set search_pa
   select case g when 'poker' then 'Poker' when 'blackjack' then 'Blackjack' when 'roulette' then 'Roulette' when 'higher' then 'Higher or Lower'
     when 'horses' then 'Horse racing' when 'chess' then 'Chess' when 'battleships' then 'Battleships' else 'Game' end $$;
 
--- Called when a player opens the app: streak bonus (from the second day in a row) and the weekly top-up.
+-- The cosmetics shop. Prices live here, so a phone cannot name its own.
+create table items (id text primary key, kind text not null, rarity text not null, price int not null, name text not null, rank int not null);
+create table owned (person uuid not null references people on delete cascade, item text not null references items,
+  worn boolean not null default false, at timestamptz not null default now(), primary key (person, item));
+alter table items enable row level security; alter table owned enable row level security;
+revoke all on items, owned from anon, authenticated;
+insert into items (id, kind, rarity, price, name, rank)
+select k.kind || '-' || lower(r.rarity), k.kind, r.rarity, r.price, k.names[r.rank], r.rank
+from (values (1,'Common',500), (2,'Uncommon',1500), (3,'Rare',4000), (4,'Epic',10000), (5,'Legendary',25000), (6,'Mythic',60000)) as r(rank, rarity, price),
+  (values ('chips', array['Seaside chips','Candy chips','Neon chips','Obsidian chips','Solid gold chips','Galaxy chips']),
+          ('fleet', array['Wooden fleet','Arctic fleet','Pirate fleet','Submarine wolfpack','Golden armada','Ghost fleet']),
+          ('plate', array['Slate nameplate','Copper nameplate','Emerald nameplate','Flame nameplate','Crown nameplate','Dragon nameplate'])) as k(kind, names);
+
+create function _wearing(who uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(i.kind, i.id), '{}'::jsonb) from owned o join items i on i.id = o.item where o.person = who and o.worn $$;
+
+create function shop(p_token uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p people := _who(p_token);
+begin
+  if p.id is null or p.role <> 'player' then return _err('not_signed_in'); end if;
+  return jsonb_build_object('balance', p.balance - coalesce((select stack from seats where person = p.id), 0),
+    'items', (select jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'name', i.name, 'rarity', i.rarity, 'price', i.price,
+      'owned', o.item is not null, 'worn', coalesce(o.worn, false)) order by i.rank, i.kind)
+      from items i left join owned o on o.item = i.id and o.person = p.id));
+end $$;
+
+create function buy(p_token uuid, p_item text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p people := _who(p_token); i items; held int;
+begin
+  if p.id is null or p.role <> 'player' then return _err('not_signed_in'); end if;
+  select * into p from people where id = p.id for update;
+  select * into i from items where id = p_item;
+  if i.id is null then return _err('not_owned'); end if;
+  if not exists (select 1 from owned where person = p.id and item = i.id) then
+    held := coalesce((select stack from seats where person = p.id), 0);
+    if i.price > p.balance - held then return _err('short'); end if;
+    insert into owned (person, item) values (p.id, i.id);
+    update people set balance = balance - i.price where id = p.id returning balance into p.balance;
+    insert into ledger (person, delta, reason) values (p.id, -i.price, 'Bought ' || i.name);
+  end if;
+  return jsonb_build_object('balance', p.balance);
+end $$;
+
+create function equip(p_token uuid, p_item text, p_on boolean) returns jsonb language plpgsql security definer set search_path = public as $$
+declare p people := _who(p_token); i items;
+begin
+  if p.id is null or p.role <> 'player' then return _err('not_signed_in'); end if;
+  select i2.* into i from owned o join items i2 on i2.id = o.item where o.person = p.id and o.item = p_item;
+  if i.id is null then return _err('not_owned'); end if;
+  update owned o set worn = false from items x where o.person = p.id and x.id = o.item and x.kind = i.kind;
+  update owned set worn = p_on where person = p.id and item = p_item;
+  return jsonb_build_object('wearing', _wearing(p.id));
+end $$;
+
+-- Called when a player opens the app: counts the streak, pays 100 on every seventh day in a row, and does the weekly top-up.
 create function daily(p_token uuid) returns jsonb language plpgsql security definer set search_path = public as $$
-declare p people := _who(p_token); today date := _today(); week date; bonus int := 0; topup int := 0; held int;
+declare p people := _who(p_token); today date := _today(); week date; topup int := 0; bonus int := 0; held int;
 begin
   if p.id is null or p.role <> 'player' then return _err('not_signed_in'); end if;
   select * into p from people where id = p.id for update;
   week := date_trunc('week', today)::date;
   if p.topup_week is distinct from week then
-    if p.balance < 50 then topup := 500 - p.balance; end if;
+    if p.balance < 50 and not exists (select 1 from owned where person = p.id and at > now() - interval '7 days') then
+      topup := 500 - p.balance;
+    end if;
   end if;
   if p.streak_day is distinct from today then
     p.streak := case when p.streak_day = today - 1 then p.streak + 1 else 1 end;
-    if p.streak > 1 then bonus := 10 * least(p.streak, 7); end if;
+    if p.streak % 7 = 0 then bonus := 100; end if;
   end if;
-  update people set balance = balance + topup + bonus, streak = p.streak, streak_day = today, topup_week = week
-    where id = p.id returning balance into p.balance;
+  update people set balance = balance + topup + bonus, streak = p.streak, best_streak = greatest(best_streak, p.streak), streak_day = today, topup_week = week
+    where id = p.id returning balance, best_streak into p.balance, p.best_streak;
   if topup > 0 then insert into ledger (person, delta, reason) values (p.id, topup, 'Weekly top-up'); end if;
   if bonus > 0 then insert into ledger (person, delta, reason) values (p.id, bonus, 'Daily streak'); end if;
   held := coalesce((select stack from seats where person = p.id), 0);
-  return jsonb_build_object('balance', p.balance, 'available', p.balance - held, 'streak', p.streak, 'bonus', bonus, 'topup', topup,
+  return jsonb_build_object('balance', p.balance, 'available', p.balance - held, 'streak', p.streak, 'best', p.best_streak, 'topup', topup, 'bonus', bonus, 'wearing', _wearing(p.id),
     'won', case when p.won_day = today then p.won else 0 end, 'cap', _cap(today));
 end $$;
 
@@ -96,6 +152,25 @@ begin
   return jsonb_build_object('payout', pay, 'balance', p.balance, 'won', gain_total, 'cap', _cap(today), 'trimmed', pay < p_payout);
 end $$;
 
+create or replace function sit(p_token uuid, p_table uuid, p_ticket uuid, p_top boolean default false) returns jsonb language plpgsql security definer set search_path = public as $$
+declare d people := _who(p_token); p people; s int;
+begin
+  if d.id is null then return _err('not_signed_in'); end if;
+  if d.role <> 'dealer' or not exists (select 1 from lobbies where id = p_table and owner = d.id) then return _err('not_dealer'); end if;
+  delete from tickets t using people q where t.id = p_ticket and t.person = q.id and q.house = d.house and t.expires > now() returning q.id into p.id;
+  if p.id is null then return _err('bad_ticket'); end if;
+  select * into p from people where id = p.id for update;
+  if p.suspended then return _err('suspended'); end if;
+  if p.balance <= 0 then return _err('no_chips'); end if;
+  select stack into s from seats where person = p.id and lobby = p_table;
+  if s is null then s := least(p.balance, 1000);
+  elsif p_top then s := greatest(s, least(p.balance, 1000));
+  end if;
+  insert into seats (person, lobby, stack) values (p.id, p_table, s)
+    on conflict (person) do update set lobby = excluded.lobby, stack = excluded.stack;
+  return jsonb_build_object('person', p.id, 'name', p.name, 'stack', s, 'balance', p.balance, 'plate', _wearing(p.id)->>'plate');
+end $$;
+
 drop function settle(uuid, uuid, int, jsonb);
 create function settle(p_token uuid, p_table uuid, p_hand int, p_deltas jsonb, p_game text default 'poker') returns jsonb language plpgsql security definer set search_path = public as $$
 declare d people := _who(p_token); r record;
@@ -127,7 +202,7 @@ begin
     'suspended', _suspended_at(p_table));
 end $$;
 
-revoke execute on function _today(), _cap(date), _title(text), daily(uuid), solo_start(uuid, text, int, uuid, uuid), solo_pay(uuid, uuid, int),
+revoke execute on function _wearing(uuid), shop(uuid), buy(uuid, text), equip(uuid, text, boolean), _today(), _cap(date), _title(text), daily(uuid), solo_start(uuid, text, int, uuid, uuid), solo_pay(uuid, uuid, int),
   settle(uuid, uuid, int, jsonb, text) from public, anon, authenticated;
-grant execute on function daily(uuid), solo_start(uuid, text, int, uuid, uuid), solo_pay(uuid, uuid, int), settle(uuid, uuid, int, jsonb, text)
+grant execute on function shop(uuid), buy(uuid, text), equip(uuid, text, boolean), daily(uuid), solo_start(uuid, text, int, uuid, uuid), solo_pay(uuid, uuid, int), settle(uuid, uuid, int, jsonb, text)
   to anon, authenticated;

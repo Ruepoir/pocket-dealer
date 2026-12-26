@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=12">
+<link rel="apple-touch-icon" href="icon.png?v=14">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -31,8 +31,11 @@
       <div id="balance"></div>
       <div id="stacks"></div>
       <div class="muted" id="bankNote"></div>
+      <div class="muted" id="today"></div>
+      <div class="muted" id="nextLook"></div>
+      <div id="gift" role="status"></div>
     </div>
-    <div class="row"><button id="openBoard">Leaderboard</button><button id="openHistory">History</button></div>
+    <div class="row"><button id="openShop">Shop</button><button id="openBoard">Leaderboard</button><button id="openHistory">History</button></div>
     <div id="games"></div>
     <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
   </section>
@@ -42,7 +45,7 @@
     <button id="openJoin" class="primary wide">Join lobby</button>
     <button id="openTable" class="primary wide">New lobby</button>
     <button id="resume" class="wide" hidden>Resume last lobby</button>
-    <button id="openAi" class="wide">Practise with AI</button>
+    <button id="openAi" class="wide">Play against AI</button>
     <button id="closeGame" class="small">Cancel</button>
   </dialog>
 
@@ -63,6 +66,14 @@
     </div>
     <p class="muted" id="pinNote"></p>
     <button id="closeBoard" class="small">Done</button>
+  </dialog>
+
+  <dialog id="shopDialog">
+    <h2>Shop</h2>
+    <p id="shopChips"></p>
+    <p class="muted" id="shopNote" role="status"></p>
+    <div id="shopItems"></div>
+    <button id="closeShop" class="small">Done</button>
   </dialog>
 
   <dialog id="historyDialog">
@@ -118,17 +129,19 @@
     <label class="switch">Sound <input type="checkbox" data-pref="sound"></label>
     <label class="switch">Animations <input type="checkbox" data-pref="animations"></label>
     <label class="switch">Four-colour cards <input type="checkbox" data-pref="fourColour"></label>
+    <div id="looks"><label class="switch">Card backs <select id="backPick"></select></label>
+      <label class="switch">Table colour <select id="feltPick"></select></label></div>
     <p class="muted">Signing out leaves your chips in the family bank. Sign in again with your name and PIN.</p>
     <button id="reset" class="danger wide">Sign out</button>
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=12"></script>
-<script src="bank-config.js?v=12"></script>
-<script src="bank.js?v=12"></script>
-<script src="common.js?v=12"></script>
-<script src="games.js?v=12"></script>
-<script src="start.js?v=12"></script>
-<script src="tutorial.js?v=12"></script>
+<script src="vendor/jsQR.js?v=14"></script>
+<script src="bank-config.js?v=14"></script>
+<script src="bank.js?v=14"></script>
+<script src="common.js?v=14"></script>
+<script src="games.js?v=14"></script>
+<script src="start.js?v=14"></script>
+<script src="tutorial.js?v=14"></script>
 </body>
 </html>

@@ -17,18 +17,47 @@ async function family() {
   return { db, dealer, asha, ben, start, pay, daily, bal, cap };
 }
 
-test('the first day pays nothing, each day in a row pays more, a missed day restarts', async () => {
+test('a streak counts days in a row, pays no chips and remembers the best', async () => {
   const f = await family(), back = days => f.db.sql(`update people set streak_day = streak_day - ${days} where name = 'Asha'`);
-  assert.deepEqual([(await f.daily()).streak, await f.bal()], [1, 1000]);
+  assert.equal((await f.daily()).streak, 1);
   await back(1);
-  let r = await f.daily();
-  assert.deepEqual([r.streak, r.bonus, r.balance], [2, 20, 1020]);
-  assert.equal((await f.daily()).bonus, 0, 'once a day');
-  await f.db.sql("update people set streak = 20 where name = 'Asha'"); await back(1);
-  assert.equal((await f.daily()).bonus, 70, 'at most 70');
+  assert.equal((await f.daily()).streak, 2);
+  assert.equal((await f.daily()).streak, 2, 'once a day');
   await back(2);
-  r = await f.daily();
-  assert.deepEqual([r.streak, r.bonus], [1, 0]);
+  const r = await f.daily();
+  assert.deepEqual([r.streak, r.best, r.balance], [1, 2, 1000]);
+});
+test('every seventh day in a row pays 100', async () => {
+  const f = await family(), next = async () => { await f.db.sql("update people set streak_day = streak_day - 1 where name = 'Asha'"); return f.daily(); };
+  await f.daily();
+  for (let day = 2; day <= 6; day++) assert.equal((await next()).bonus, 0);
+  assert.deepEqual([(await next()).bonus, await f.bal()], [100, 1100]);
+  assert.equal((await f.daily()).bonus, 0);
+});
+test('the shop sells each thing once, only for chips held, and remembers what is on', async () => {
+  const f = await family(), shop = () => f.db.rpc('shop', { p_token: f.asha }),
+    buy = item => f.db.rpc('buy', { p_token: f.asha, p_item: item }), equip = (item, on) => f.db.rpc('equip', { p_token: f.asha, p_item: item, p_on: on });
+  const items = (await shop()).items;
+  assert.equal(items.length, 18);
+  assert.deepEqual([...new Set(items.map(i => i.rarity))], ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic']);
+  assert.ok(items.reduce((n, i) => n + i.price, 0) > 200000);
+  assert.equal((await buy('plate-mythic')).error, 'short');
+  assert.equal((await equip('plate-common', true)).error, 'not_owned');
+  assert.equal((await buy('plate-common')).balance, 500);
+  assert.equal((await buy('plate-common')).balance, 500, 'not charged twice');
+  await equip('plate-common', true);
+  assert.equal((await f.daily()).wearing.plate, 'plate-common');
+  const table = (await f.db.rpc('open_table', { p_token: f.dealer, p_table: null })).table;
+  const seat = await f.db.rpc('sit', { p_token: f.dealer, p_table: table, p_ticket: (await f.db.rpc('ticket', { p_token: f.asha })).ticket });
+  assert.equal(seat.plate, 'plate-common');
+  await equip('plate-common', false);
+  assert.equal((await f.daily()).wearing.plate, undefined);
+});
+test('spending in the shop does not earn a top-up that week', async () => {
+  const f = await family();
+  await f.db.sql("update people set balance = 520 where name = 'Asha'");
+  await f.db.rpc('buy', { p_token: f.asha, p_item: 'chips-common' });
+  assert.equal((await f.daily()).topup, 0);
 });
 test('under 50 is raised to 500 once a week', async () => {
   const f = await family(), set = n => f.db.sql(`update people set balance = ${n} where name = 'Asha'`);

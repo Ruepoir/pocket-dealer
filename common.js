@@ -42,12 +42,28 @@ const getAccount = () => {
 };
 /* Forgets who is on this device. The bank keeps their chips; a saved table stays put. */
 function signOut() {
-  for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
+  for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo', 'pd-wearing', 'pd-pay']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
   location.replace('index.html');
 }
 const getPrefs = () => Object.assign({ sound: true, animations: true, fourColour: false }, store.get('pd-prefs'));
+/* Looks earned by opening the app several days in a row. */
+const LOOKS = [
+  { id: 'sunfire', kind: 'back', name: 'Sunfire cards (one week)', days: 7 }, { id: 'aurora', kind: 'felt', name: 'Aurora table (one month)', days: 30 },
+  { id: 'diamond', kind: 'back', name: 'Diamond cards (one year)', days: 365 },
+];
+/* The dealer's secret controls. Set to false before this app goes to anyone outside the family. */
+const RIGGING = true;
+/* What this player has on from the shop, as the bank last said. */
+function wear(wearing) {
+  store.set('pd-wearing', wearing || {});
+  applyPrefs();
+}
 function applyPrefs() {
   const p = getPrefs();
+  for (const l of LOOKS) document.body.classList.toggle(l.kind + '-' + l.id, p[l.kind] === l.id);
+  const on = store.get('pd-wearing') || {};
+  for (const c of [...document.body.classList]) if (/^(chips|fleet|plate)-/.test(c)) document.body.classList.remove(c);
+  for (const id of Object.values(on)) if (/^(chips|fleet)-[a-z]+$/.test(id)) document.body.classList.add(id);
   document.body.classList.toggle('four', p.fourColour);
   document.body.classList.toggle('still', !motion());
 }

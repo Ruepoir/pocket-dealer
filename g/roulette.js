@@ -24,12 +24,15 @@
     if (s.opts.min > 1 && s.players.length < s.opts.min) C.fail('Two or more people need to be at this table.');
     const ids = Object.keys(s.bets).filter(id => staked(s, id));
     if (!ids.length) C.fail('Nobody has bet yet.');
-    s.number = (s.opts.rand || C.random)(37);
+    const fixed = Number.isInteger(s.rig) && s.rig >= 0 && s.rig < 37;
+    s.number = fixed ? s.rig : (s.opts.rand || C.random)(37);
+    s.rig = null;
     s.history = [s.number, ...s.history].slice(0, 10);
     C.finish(s, ids.map(id => ({ id, delta: Object.entries(s.bets[id]).reduce((d, [on, n]) => d + n * pays(on, s.number) - n, 0) })));
   }
   function act(s, id, msg) {
     if (id === null || (msg.type === 'spin' && s.opts.solo)) {
+      if (msg.type === 'rig' && id === null) return void (s.rig = msg.number === null ? null : Number(msg.number));
       if (msg.type !== 'spin') C.fail('That is not a move.');
       return spin(s);
     }

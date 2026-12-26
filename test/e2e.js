@@ -46,6 +46,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await bankPageChecks(t);
     await reviewChecks(t);
     await dealerChecks(t);
+    await shopChecks(t);
+    await soloChecks(t);
+    await roomChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -87,7 +90,7 @@ async function gameListChecks({ open, signIn, text, padSize }) {
   const tutorial = asha.locator('[data-game=poker] >> text=Tutorial');
   const below = await tutorial.boundingBox();
   assert.ok(below.y >= thumb.y + thumb.height - 1 && below.y < thumb.y + thumb.height + 30, 'tutorial sits under the thumbnail');
-  assert.equal(await asha.locator('#games >> text=Coming soon').count(), 6);
+  assert.equal(await asha.locator('#games >> text=Coming soon').count(), 0);
   for (const id of ['poker', 'blackjack', 'roulette', 'higher', 'horses', 'chess', 'battleships']) {
     const art = await asha.locator(`[data-game=${id}] .thumb`).boundingBox(), help = asha.locator(`[data-game=${id}] >> text=Tutorial`);
     const box = await help.boundingBox();
@@ -403,4 +406,150 @@ async function dealerChecks({ open, signIn, text, bank, home, padSize }) {
   await until('Jo allowed back', async () => (await jo()).suspended === false);
   await again.click('#create button.primary');
   await again.waitForSelector('#games .game');
+}
+
+async function shopChecks({ open, signIn, text, bank }) {
+  const p = await open();
+  await signIn(p, 'Sam', '4321');
+  await text(p, '#today', 'Day 1 streak');
+  await bank.db.sql("update people set balance = 2000 where name = 'Sam'");
+  await p.click('#openShop');
+  await p.click('[data-item=plate-common]');
+  await text(p, '#shopNote', 'Slate nameplate is yours');
+  await p.click('[data-item=plate-common]');
+  await text(p, '[data-item=plate-common]', 'Take off');
+  await p.screenshot({ path: '/tmp/shots/shop.png' });
+  await p.click('[data-item=chips-common]');
+  await p.click('text=Take off >> nth=0');
+  await p.click('#closeShop');
+  await text(p, '#balance', '1000');
+  await p.screenshot({ path: '/tmp/shots/home.png', fullPage: true });
+}
+async function soloChecks({ open, signIn, text, bank, home }) {
+  const p = await open();
+  await signIn(p, 'Sola', '5555');
+  await p.waitForSelector('#games .game');
+  const balance = async () => (await bank.db.sql("select balance from people where name = 'Sola'"))[0].balance;
+  const rounds = async game => (await bank.db.sql(`select count(*)::int n from rounds where game = '${game}' and payout is not null`))[0].n;
+
+  await p.goto(home + 'game.html?g=blackjack');
+  await p.click('#stage button.primary:has-text("and deal")');
+  await until('blackjack round', async () => {
+    const stand = p.locator('#stage button', { hasText: /^Stand$/ });
+    if (await stand.count()) await stand.click();
+    return await rounds('blackjack') === 1;
+  });
+  await p.screenshot({ path: '/tmp/shots/blackjack.png', fullPage: true });
+
+  await p.goto(home + 'game.html?g=roulette');
+  await p.click('#stage .outside .cell.red');
+  await p.click('#stage button:has-text("Spin (")');
+  await until('roulette round', async () => await rounds('roulette') === 1);
+  await p.locator('.ball').waitFor();
+  await p.screenshot({ path: '/tmp/shots/roulette.png', fullPage: true });
+
+  await p.goto(home + 'game.html?g=higher');
+  await p.click('#stage button.primary:has-text("turn a card")');
+  await p.locator('#stage button:has-text("Higher"):not([disabled]), #stage button:has-text("Lower"):not([disabled])').first().click();
+  await until('higher round', async () => await rounds('higher') === 1);
+
+  await p.goto(home + 'play.html?solo=3');
+  if (await p.locator('#hintNo').isVisible()) await p.click('#hintNo');
+  await p.click('#next');
+  if (await p.locator('#hintNo').isVisible()) await p.click('#hintNo');
+  await p.waitForSelector('#fold:visible', { timeout: 20000 });
+  await p.click('#fold');
+  await until('solo poker hand', async () => await rounds('poker') === 1, 40000);
+  const lost = (await bank.db.sql("select coalesce(sum(payout - stake), 0)::int d from rounds r join people q on q.id = r.person where q.name = 'Sola'"))[0].d;
+  assert.equal(await balance(), 1000 + lost);
+}
+async function roomChecks(t) {
+  const seen = [];
+  const open = async (...a) => { const p = await t.open(...a); seen.push(p); return p; };
+  try { await rooms(Object.assign({}, t, { open })); }
+  catch (e) {
+    for (const p of seen) console.log(p.url(), (await p.textContent('body')).replace(/\s+/g, ' ').slice(0, 500));
+    throw e;
+  }
+}
+async function rooms({ open, signIn, text, bank, home, padSize }) {
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.waitForSelector('#games .game');
+  const phone = async name => { const p = await open(); await signIn(p, name, '2468'); await p.waitForSelector('#games .game'); return p; };
+  const a = await phone('Uma'), b = await phone('Vik');
+  const balance = async n => (await bank.db.sql(`select balance from people where name = '${n}'`))[0].balance;
+  const stage = (p, label) => p.locator('#stage button', { hasText: label }).first();
+  async function room(g) {
+    await pad.goto(home + 'game.html?g=' + g);
+    await pad.waitForFunction(() => document.querySelector('#join').dataset.open === '1');
+    const code = await pad.textContent('#code');
+    for (const p of [a, b]) await p.goto(home + 'game.html?g=' + g + '&room=' + code);
+    await until('two players at ' + g, async () => (await pad.textContent('#who')) === '2 at the table');
+  }
+  const total = async () => await balance('Uma') + await balance('Vik');
+  const settled = async () => (await bank.db.sql('select count(*)::int n from hands'))[0].n;
+
+  await room('blackjack');
+  for (const p of [a, b]) await stage(p, 'Place bet').click();
+  await until('both bets', async () => (await pad.locator('#stage', { hasText: 'Bet 5' }).count()) === 1).catch(async e => { for (const [n, p] of [['pad', pad], ['a', a], ['b', b]]) console.log(n, p.url(), await p.textContent('body').then(x => x.replace(/\s+/g, ' ').slice(0, 400))); throw e; });
+  let done = await settled();
+  await stage(pad, 'Deal').click();
+  await until('blackjack settled', async () => {
+    for (const p of [a, b]) { const s = p.locator('#stage button', { hasText: /^Stand$/ }); if (await s.count()) await s.click({ timeout: 500 }).catch(() => {}); }
+    return await settled() > done;
+  });
+  await pad.screenshot({ path: '/tmp/shots/host-blackjack.png', fullPage: true });
+
+  await room('roulette');
+  await a.click('#stage .outside .cell.red'); await b.click('#stage .outside .cell.black');
+  await until('both bets', async () => /Red 5/.test(await pad.textContent('#stage')) && /Black 5/.test(await pad.textContent('#stage')));
+  assert.ok(await pad.locator('#rig').isHidden(), 'rigging is out of sight');
+  await pad.click('#gameTitle');
+  await pad.selectOption('#rig', '1'); // 1 is red
+  let before = [await balance('Uma'), await balance('Vik')];
+  await stage(pad, 'Spin').click();
+  await until('rigged spin paid', async () => await balance('Uma') === before[0] + 5 && await balance('Vik') === before[1] - 5);
+
+  await room('horses');
+  await a.click('.lane >> nth=2'); await stage(a, 'Back').click();
+  await b.click('.lane >> nth=4'); await stage(b, 'Back').click();
+  await until('both backed', async () => !(await stage(pad, 'Start the race').isDisabled()));
+  await pad.click('#gameTitle');
+  await pad.selectOption('#rig', '2');
+  before = [await balance('Uma'), await balance('Vik')];
+  await stage(pad, 'Start the race').click();
+  await until('race paid', async () => await balance('Uma') === before[0] + 5 && await balance('Vik') === before[1] - 5);
+  await pad.waitForTimeout(3500);
+  await pad.screenshot({ path: '/tmp/shots/host-horses.png', fullPage: true });
+
+  async function start(g) {
+    await room(g);
+    await stage(a, 'Take a place').click();
+    await until('first place', async () => (await b.locator('#stage', { hasText: 'Take a place' }).count()) === 1);
+    await stage(b, 'Take a place').click();
+    await stage(a, 'Agree').click(); await stage(b, 'Agree').click();
+    await until('game on', async () => /Your turn|turn/.test(await a.textContent('#stage')) && (await a.locator('#stage', { hasText: "turn" }).count()) === 1);
+  }
+  await start('chess');
+  const sq = q => 'abcdefgh'.indexOf(q[0]) + (8 - q[1]) * 8;
+  before = [await balance('Uma'), await balance('Vik')];
+  const sum = await total();
+  for (const [p, from, to] of [[a, 'f2', 'f3'], [b, 'e7', 'e5'], [a, 'g2', 'g4'], [b, 'd8', 'h4']]) {
+    await until('turn', async () => (await p.locator('#stage', { hasText: 'Your turn' }).count()) === 1);
+    await p.click(`.sq[data-sq="${sq(from)}"]`);
+    await p.click(`.sq[data-sq="${sq(to)}"]`);
+  }
+  await until('checkmate paid', async () => await balance('Vik') === before[1] + 10);
+  assert.equal(await total(), sum);
+  await b.screenshot({ path: '/tmp/shots/chess.png', fullPage: true });
+
+  await start('battleships');
+  before = [await balance('Uma'), await balance('Vik')];
+  await a.click('.sea.theirs .sq[data-sq="0"]');
+  await until('their turn', async () => (await b.locator('#stage', { hasText: 'Your turn' }).count()) === 1);
+  await b.screenshot({ path: '/tmp/shots/battleships.png', fullPage: true });
+  b.removeAllListeners('dialog'); b.on('dialog', d => d.accept());
+  await a.click('#leave'); // leaving a game forfeits it
+  await until('forfeit paid', async () => await balance('Vik') === before[1] + 10);
 }

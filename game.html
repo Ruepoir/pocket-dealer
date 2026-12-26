@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b3d2a">
+<meta name="apple-mobile-web-app-title" content="Emerald Table">
+<link rel="apple-touch-icon" href="icon.png?v=14">
+<link rel="stylesheet" href="style.css?v=14">
+<title>Emerald Table</title>
+</head>
+<body class="player room">
+<header><span><strong id="gameTitle"></strong><br><span class="muted" id="who"></span></span><span id="chips"></span></header>
+<p id="status" class="muted" role="status"></p>
+<section id="join" hidden>
+  <div id="qr"></div>
+  <div><div class="muted">Scan to join, or enter code</div><div id="code"></div></div>
+</section>
+<div id="stage"></div>
+<p id="note" class="error" role="status"></p>
+<div class="row foot"><button type="button" class="small" data-help id="helpBtn">How to play</button><button type="button" id="leave" class="small">Home</button></div>
+<script src="vendor/peerjs.min.js?v=14"></script>
+<script src="vendor/qrcode.js?v=14"></script>
+<script src="bank-config.js?v=14"></script>
+<script src="bank.js?v=14"></script>
+<script src="common.js?v=14"></script>
+<script src="games.js?v=14"></script>
+<script src="g/common.js?v=14"></script>
+<script src="g/duel.js?v=14"></script>
+<script src="g/blackjack.js?v=14"></script>
+<script src="g/roulette.js?v=14"></script>
+<script src="g/higher.js?v=14"></script>
+<script src="g/horses.js?v=14"></script>
+<script src="g/chess.js?v=14"></script>
+<script src="g/battleships.js?v=14"></script>
+<script src="g/ui.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="tutorial.js?v=14"></script>
+</body>
+</html>

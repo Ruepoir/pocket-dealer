@@ -12,6 +12,8 @@
     if (s.phase !== 'bet' || ids.length < 2) C.fail('At least two people need to back a horse.');
     const rand = s.opts.rand || C.random, order = NAMES.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) { const j = rand(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    if (order.includes(s.rig)) order.unshift(...order.splice(order.indexOf(s.rig), 1));
+    s.rig = null;
     s.order = order;
     const first = s.order[0], pot = ids.reduce((n, id) => n + s.bets[id].amount, 0);
     const winners = ids.filter(id => s.bets[id].horse === first), backed = winners.reduce((n, id) => n + s.bets[id].amount, 0);
@@ -24,6 +26,7 @@
   }
   function act(s, id, msg) {
     if (id === null) {
+      if (msg.type === 'rig') return void (s.rig = msg.horse === null ? null : Number(msg.horse));
       if (msg.type !== 'race') C.fail('That is not a move.');
       return race(s);
     }

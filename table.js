@@ -24,6 +24,8 @@
   let lobby = saved.table || null; // the bank's id for this lobby
   let practice = !!saved.practice; // computer players: nothing goes to the bank
   let people = saved.people || {}; // player id -> bank person
+  const plates = saved.plates || {}; // player id -> nameplate from the shop
+  let rigged = null; // the seat the dealer has chosen to favour next hand
   const unsaved = saved.unsaved || []; // finished hands not yet accepted
   const dues = saved.waiting || []; // dealer top ups and penalties
   let gone = saved.gone || []; // people who have left and whose chips are still reserved
@@ -43,7 +45,7 @@
   let shown = '';
   let peer, selected = null;
 
-  const save = () => store.set('pd-table', { room, game, table: lobby, practice, people, unsaved, waiting: dues, gone, recorded });
+  const save = () => store.set('pd-table', { room, game, table: lobby, practice, people, unsaved, waiting: dues, gone, recorded, plates });
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
@@ -225,6 +227,7 @@
             catch (e) { if (!seatOf(r.person)) gone.push(r.person); sync(); throw e; }
             for (const [old, person] of Object.entries(people)) if (person === r.person && old !== p.id) delete people[old];
             people[p.id] = r.person;
+            plates[p.id] = r.plate || null;
             if (!inPlay(p)) Poker.buyIn(game, p.seat, r.stack);
             id = p.id;
           });
@@ -357,7 +360,7 @@
       const id = game.players.find(x => x.seat === p.seat).id;
       const won = v.results && v.results.some(x => x.seat === p.seat);
       const seat = el('button', 'seat' + (won ? ' winner' : '') + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (here(id) ? '' : ' offline'));
-      const name = el('div', 'name', p.name);
+      const name = el('div', 'name' + (plates[id] ? ' plate ' + plates[id] : ''), p.name);
       if (p.seat === v.dealerSeat) name.append(el('span', 'button-chip', 'D'));
       const cards = el('div', 'cards small-cards');
       if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
@@ -406,6 +409,8 @@
     $('sitBtn').textContent = p.sitOut || p.skip ? 'Bring back in' : 'Sit out';
     $('noteRow').hidden = Bot.isBot(p.id);
     $('noteText').value = '';
+    $('rigRow').hidden = !RIGGING;
+    $('rigBtn').textContent = rigged === seat ? 'Cancel the good cards' : 'Good cards next hand';
     $('seatDialog').returnValue = 'cancel';
     $('seatDialog').showModal();
   }
@@ -419,7 +424,8 @@
   $('noteText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('seatDialog').close('note'); } });
   $('seatDialog').addEventListener('close', () => {
     const what = $('seatDialog').returnValue;
-    if (what === 'fold') Poker.forceFold(game, selected);
+    if (what === 'rig') rigged = rigged === selected ? null : selected;
+    else if (what === 'fold') Poker.forceFold(game, selected);
     else if (what === 'chips' || what === 'fine') {
       const amount = Math.floor(Math.min(1000000, Number($('giveAmount').value))), p = game.players.find(x => x.seat === selected);
       if (!p || !(amount > 0)) return;
@@ -478,7 +484,7 @@
     $('scores').showModal();
   };
 
-  $('deal').onclick = () => { try { Bot.rebuy(game); Poker.startHand(game); } catch (e) { $('message').textContent = e.message; return; } update(); };
+  $('deal').onclick = () => { try { Bot.rebuy(game); Poker.startHand(game, RIGGING && rigged !== null ? Poker.riggedDeck(game, rigged) : undefined); rigged = null; } catch (e) { $('message').textContent = e.message; return; } update(); };
 
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
   setInterval(() => { if (presence() !== shown) render(); }, 2000);

@@ -24,11 +24,26 @@
     s.deck = s.opts.deck ? s.opts.deck.slice() : C.shuffled(s.opts.rand);
     s.hands = playing.map(p => ({ id: p.id, bet: s.bets[p.id], cards: [], done: false, split: false }));
     s.dealer = [];
+    if (s.rig) rigDeck(s);
     for (let i = 0; i < 2; i++) { for (const h of s.hands) h.cards.push(draw(s)); s.dealer.push(draw(s)); }
     s.phase = 'play';
     for (const h of s.hands) h.done = natural(h);
     if (total(s.dealer) === 21) for (const h of s.hands) h.done = true;
     next(s);
+  }
+  /* Puts an ace and a king where the chosen player's two cards will come from. */
+  function rigDeck(s) {
+    const n = s.hands.length, k = s.hands.findIndex(h => h.id === s.rig), d = s.deck;
+    s.rig = null;
+    if (k < 0) return;
+    const place = (at, ranks, keep) => {
+      const from = d.findIndex((c, i) => ranks.includes(c[0]) && !keep.includes(i));
+      [d[at], d[from]] = [d[from], d[at]];
+    };
+    place(k, 'A', []);
+    place(n + 1 + k, 'K', [k]);
+    // The dealer must not tie it by chance.
+    if (total([d[n], d[2 * n + 1]]) === 21) place(n, '9', [k, n + 1 + k, 2 * n + 1]);
   }
   function next(s) {
     const i = s.hands.findIndex(h => !h.done);
@@ -73,6 +88,7 @@
   function act(s, id, msg) {
     if (id === null) {
       if (msg.type === 'deal') { open(s); return deal(s); }
+      if (msg.type === 'rig') return void (s.rig = msg.id);
       if (msg.type === 'skip' && s.turn) return play(s, s.turn.id, 'stand');
       return C.fail('That is not a move.');
     }

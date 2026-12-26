@@ -193,6 +193,18 @@
     return n;
   }
 
+  /* The dealer's secret: a deck that gives this seat a pair of aces next hand. */
+  function riggedDeck(g, seat) {
+    const playing = g.players.filter(p => !p.leaving && canPlay(p)), k = playing.findIndex(p => p.seat === seat);
+    const deck = newDeck();
+    if (k < 0) return deck;
+    [deck.length - 1 - k, deck.length - 1 - playing.length - k].forEach((at, i) => {
+      const from = deck.indexOf('A' + 'sh'[i]);
+      [deck[at], deck[from]] = [deck[from], deck[at]];
+    });
+    return deck;
+  }
+
   function startHand(g, deck) {
     if (betting(g)) throw new Error('A hand is already running');
     g.players = g.players.filter(p => !p.leaving);
@@ -364,6 +376,6 @@
   }
 
   const api = { MAX_PLAYERS, newDeck, evaluate, compare, handName, createGame, addPlayer, removePlayer, addChips,
-    setStartChips, newLobby, carryOn, takeChips, buyIn, canPlay, sitOut, missHands, buttonTo, scores, startHand, act, options, forceFold, view, betting };
+    setStartChips, riggedDeck, newLobby, carryOn, takeChips, buyIn, canPlay, sitOut, missHands, buttonTo, scores, startHand, act, options, forceFold, view, betting };
   if (typeof module !== 'undefined') module.exports = api; else root.Poker = api;
 })(typeof window !== 'undefined' ? window : globalThis);

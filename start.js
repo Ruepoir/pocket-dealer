@@ -4,7 +4,9 @@
   const linked = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); // came from a QR link
   let stream = null, scanTimer = null;
 
-  const join = room => { location.href = 'play.html?room=' + room; };
+  const gameParam = new URLSearchParams(location.search).get('g');
+  const join = (room, g = 'poker') => { location.href = g === 'poker' ? 'play.html?room=' + room : 'game.html?g=' + encodeURIComponent(g) + '&room=' + room; };
+  let chosen = GAMES[0]; // the game whose picture was tapped
 
   function show() {
     const account = getAccount();
@@ -20,12 +22,10 @@
     const player = account.role === 'player';
     $('hello').textContent = account.name;
     $('roleName').textContent = player ? 'Player' : 'Dealer';
-    $('openJoin').hidden = $('openAi').hidden = $('bank').hidden = !player;
-    $('openTable').hidden = player;
+    $('bank').hidden = !player;
     $('openBoard').textContent = player ? 'Leaderboard' : 'Players';
+    $('openShop').hidden = !player;
     showGames(player);
-    const table = store.get('pd-table') || {};
-    $('resume').hidden = player || !(table.game && table.people);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     if (player) showBalance(account);
   }
@@ -38,7 +38,7 @@
       thumb.innerHTML = g.thumb; // our own drawings, never anything typed by a person
       thumb.append(el('b', '', g.name));
       thumb.disabled = !g.ready;
-      thumb.onclick = () => { $('gameName').textContent = g.name; $('gameDialog').showModal(); };
+      thumb.onclick = () => openGame(g, player);
       box.append(thumb);
       if (player) {
         const help = el('button', 'small', 'Tutorial');
@@ -50,6 +50,17 @@
       return box;
     }));
   }
+  function openGame(g, player) {
+    chosen = g;
+    $('gameName').textContent = g.name;
+    $('openJoin').hidden = !player || !g.multi;
+    $('openAi').hidden = !player || !g.solo;
+    $('openAi').textContent = g.id === 'poker' ? 'Play against AI' : 'Play on your own';
+    $('openTable').hidden = player;
+    const table = store.get('pd-table') || {};
+    $('resume').hidden = player || g.id !== 'poker' || !(table.game && table.people);
+    $('gameDialog').showModal();
+  }
   async function showBalance(account) {
     const put = (chips, note) => {
       $('balance').textContent = chips === null ? '—' : chips;
@@ -59,8 +70,17 @@
     };
     put(null, 'Asking the bank…');
     try {
-      const me = await Bank.call('me', { p_token: account.token });
+      const me = await Bank.call('daily', { p_token: account.token });
       put(me.balance, me.available < me.balance ? (me.balance - me.available) + ' of them are on a table' : 'In the family bank');
+      wear(me.wearing);
+      $('today').textContent = 'Day ' + me.streak + ' streak · solo winnings today ' + me.won + ' of ' + me.cap;
+      const had = (store.get('pd-best') || {})[account.name] || 0, fresh = LOOKS.filter(l => l.days > had && l.days <= me.best);
+      store.set('pd-best', Object.assign(store.get('pd-best') || {}, { [account.name]: me.best }));
+      applyPrefs();
+      const next = LOOKS.find(l => l.days > me.best);
+      $('nextLook').textContent = next ? 'Reach ' + next.days + ' days in a row to unlock: ' + next.name : 'Every look is unlocked';
+      const gifts = [me.bonus && '+' + me.bonus + ' for ' + me.streak + ' days in a row', me.topup && '+' + me.topup + ' weekly top-up', fresh.length && 'Unlocked: ' + fresh.map(l => l.name).join(', ') + ' (see Settings)'].filter(Boolean);
+      if (gifts.length) $('gift').textContent = gifts.join(' · ');
     } catch (e) {
       if (e.code === 'not_signed_in') return signOut();
       put(null, e.message);
@@ -76,7 +96,7 @@
       const got = await Bank.call('join_house', { p_code: $('house').value, p_name: $('name').value, p_pin: $('pin').value });
       store.set('pd-account', { name: got.name, role: got.role, token: got.token });
       $('pin').value = '';
-      if (got.role === 'player' && ROOM.test(linked)) return join(linked);
+      if (got.role === 'player' && ROOM.test(linked)) return join(linked, gameParam || 'poker');
       show();
     } catch (err) {
       $('signNote').textContent = err.message;
@@ -105,7 +125,10 @@
     location.href = 'table.html';
   };
   $('closeSetup').onclick = () => $('setupDialog').close();
-  $('openTable').onclick = () => { $('gameDialog').close(); setUp(); };
+  $('openTable').onclick = () => {
+    $('gameDialog').close();
+    if (chosen.id === 'poker') setUp(); else location.href = 'game.html?g=' + chosen.id;
+  };
   $('resume').onclick = () => { // for when the app was closed by mistake: same chips, same settings
     try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ }
     location.href = 'table.html';
@@ -186,6 +209,38 @@
     act('reset_pin', { p_pin: $('newPin').value }, () => 'PIN changed.');
   };
   $('closeBoard').onclick = () => $('boardDialog').close();
+  /* ---- The shop ---- */
+  $('openShop').onclick = () => { $('shopNote').textContent = 'Asking the bank…'; $('shopDialog').showModal(); listShop(); };
+  $('closeShop').onclick = () => { $('shopDialog').close(); show(); };
+  const KINDS = { chips: 'Chip set', fleet: 'Battleships set', plate: 'Nameplate' };
+  async function shopCall(fn, args) {
+    try { return await Bank.call(fn, Object.assign({ p_token: getAccount().token }, args)); }
+    catch (e) { if (e.code === 'not_signed_in') signOut(); $('shopNote').textContent = e.message; return null; }
+  }
+  async function listShop(say = '') {
+    const got = await shopCall('shop');
+    if (!got) return;
+    $('shopNote').textContent = say;
+    $('shopChips').textContent = got.balance + ' chips to spend';
+    wear(Object.fromEntries(got.items.filter(i => i.worn).map(i => [i.kind, i.id])));
+    $('shopItems').replaceChildren(...got.items.map(i => {
+      const row = el('div', 'item r-' + i.rarity.toLowerCase());
+      const swatch = i.kind === 'chips' ? el('div', 'swatch ' + i.id) : i.kind === 'fleet' ? el('div', 'swatch ' + i.id) : el('div', 'plate ' + i.id, getAccount().name);
+      if (i.kind === 'chips') swatch.append(chipEl(5), chipEl(25), chipEl(100));
+      if (i.kind === 'fleet') swatch.append(...[1, 1, 1, 0].map(on => el('span', on ? 'ship' : 'water')));
+      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy for ' + i.price);
+      act.type = 'button';
+      act.dataset.item = i.id;
+      act.disabled = !i.owned && i.price > got.balance;
+      act.onclick = async () => {
+        if (i.owned) { if (await shopCall('equip', { p_item: i.id, p_on: !i.worn })) listShop(); return; }
+        if (!confirm('Buy ' + i.name + ' for ' + i.price + ' chips?')) return;
+        if (await shopCall('buy', { p_item: i.id })) listShop(i.name + ' is yours.');
+      };
+      row.append(el('div', 'rarity', i.rarity + ' · ' + KINDS[i.kind]), el('strong', '', i.name), swatch, act);
+      return row;
+    }));
+  }
   $('openHistory').onclick = () => {
     $('historyDialog').showModal();
     fill('history', { p_limit: 50 }, 'historyNote', { id: 'historyRows',
@@ -193,7 +248,10 @@
   };
   $('closeHistory').onclick = () => $('historyDialog').close();
   $('closeGame').onclick = () => $('gameDialog').close();
-  $('openAi').onclick = () => { $('gameDialog').close(); $('aiDialog').showModal(); };
+  $('openAi').onclick = () => {
+    $('gameDialog').close();
+    if (chosen.id === 'poker') $('aiDialog').showModal(); else location.href = 'game.html?g=' + chosen.id;
+  };
   $('closeAi').onclick = () => $('aiDialog').close();
   for (const b of document.querySelectorAll('[data-ai]')) b.onclick = () => {
     $('aiDialog').close();
@@ -204,13 +262,16 @@
   $('codeForm').onsubmit = e => {
     e.preventDefault();
     const room = $('code').value.trim().toUpperCase();
-    if (ROOM.test(room)) join(room); else $('code').select();
+    if (ROOM.test(room)) join(room, chosen.id); else $('code').select();
   };
 
   /* Accepts our join link (or a bare code). Nothing from the QR code is ever opened as an address. */
   function roomFrom(text) {
-    try { const room = new URL(text).searchParams.get('room'); if (room && ROOM.test(room)) return room; } catch (e) { /* not a link */ }
-    return ROOM.test(text) ? text : null;
+    try {
+      const q = new URL(text).searchParams, room = q.get('room'), g = q.get('g') || 'poker';
+      if (room && ROOM.test(room) && GAMES.some(x => x.id === g)) return { room, g };
+    } catch (e) { /* not a link */ }
+    return ROOM.test(text) ? { room: text, g: chosen.id } : null;
   }
   function stopScan() {
     clearTimeout(scanTimer);
@@ -243,8 +304,8 @@
       ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
       const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
       if (found) {
-        const room = roomFrom(found.data);
-        if (room) { stopScan(); return join(room); }
+        const hit = roomFrom(found.data);
+        if (hit) { stopScan(); return join(hit.room, hit.g); }
         $('scanNote').textContent = 'That is not an Emerald Table code.';
       }
     }
@@ -257,8 +318,22 @@
   $('openPrefs').onclick = () => {
     const prefs = getPrefs();
     for (const box of document.querySelectorAll('[data-pref]')) box.checked = prefs[box.dataset.pref];
+    showLooks();
     $('prefs').showModal();
   };
+  function showLooks() {
+    const account = getAccount(), best = account && (store.get('pd-best') || {})[account.name] || 0;
+    $('looks').hidden = !account || account.role !== 'player';
+    for (const [id, kind] of [['backPick', 'back'], ['feltPick', 'felt']]) {
+      $(id).replaceChildren(...[{ id: '', name: 'Classic', days: 0 }, ...LOOKS.filter(l => l.kind === kind)].map(l => {
+        const o = el('option', '', l.days > best ? l.name + ': locked' : l.name);
+        o.value = l.id; o.disabled = l.days > best;
+        return o;
+      }));
+      $(id).value = getPrefs()[kind] || '';
+      $(id).onchange = () => { const prefs = getPrefs(); prefs[kind] = $(id).value; store.set('pd-prefs', prefs); applyPrefs(); };
+    }
+  }
   for (const box of document.querySelectorAll('[data-pref]')) box.onchange = () => {
     const prefs = getPrefs(); prefs[box.dataset.pref] = box.checked; store.set('pd-prefs', prefs); applyPrefs();
   };
@@ -267,6 +342,6 @@
   window.addEventListener('pageshow', show); // also refreshes after coming back from a table
 
   const account = getAccount();
-  if (account && account.role === 'player' && ROOM.test(linked)) location.replace('play.html?room=' + linked);
+  if (account && account.role === 'player' && ROOM.test(linked)) join(linked, gameParam || 'poker');
   else show();
 })();
