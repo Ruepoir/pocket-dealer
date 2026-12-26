@@ -9,8 +9,8 @@ event is poker around the iPad; during the week each person can earn on their ow
 ## Goals
 - One balance per person, kept online, carried between nights, devices and games. No new-lobby reset.
 - Family poker with the iPad as dealer.
-- Solo play: poker against AIs and roulette, both locked to low bets.
-- A daily earning cap on weekdays.
+- Solo play: poker against AIs, blackjack, roulette and Higher or Lower, all locked to low bets.
+- A daily cap on solo winnings.
 - A weekly top-up for anyone who has run out.
 - Room to add more games, such as chess with bets, without changing the bank.
 
@@ -32,20 +32,34 @@ A was chosen: it keeps chips safe without building a game server. Solo games can
 - Each person has a name and a 4-digit PIN. The dealer can reset a forgotten PIN.
 - The dealer account runs the iPad. It has no balance and does not play.
 
-## Chip rules *(all numbers proposed)*
+## Games
+| Game | Solo | Multiplayer | Stakes |
+|---|---|---|---|
+| Poker | yes, against AIs | yes | Solo: blinds 5/10, buy-in up to 200 *(proposed)* |
+| Blackjack | yes | yes | Solo: up to 25 a hand *(proposed)* |
+| Roulette | yes | yes | Single zero. Solo: up to 25 a spin *(proposed)* |
+| Higher or Lower | yes | no | Up to 25 a round, pays by the odds *(proposed)* |
+| Horse racing | no | yes | Shared pot: winners split what everyone staked *(proposed)* |
+| Chess | no | yes | Both players agree a stake; winner takes it, a draw returns it *(proposed)* |
+| Battleships | no | yes | As chess *(proposed)* |
+
+Multiplayer means two or more people. Maybe later: trivia with wagers. Not wanted: Liar's Dice, a daily puzzle.
+
+## Chip rules
 | Rule | Value |
 |---|---|
-| Starting balance | 1,000 |
-| Weekday cap (Mon to Fri, UK time) | up to 200 net gain from solo games per day |
-| Weekends | no cap |
-| Weekly top-up | Monday: anyone under 50 is raised to 500 |
-| Solo poker | blinds 5/10, buy-in up to 200 |
-| Roulette | up to 25 per spin in total, single zero |
+| Starting balance | 1,000 *(proposed)* |
+| Solo winnings cap, Monday to Friday (UK time) | 100 a day |
+| Solo winnings cap, Saturday and Sunday | 200 a day |
+| Solo losses | no limit |
+| Multiplayer | no cap |
+| Weekly top-up | Monday: anyone under 50 is raised to 500 *(proposed)* |
 
-- The cap counts net result, so losses earlier in the day can be won back. A win that crosses the cap is trimmed,
-  and solo games then close until the next day.
-- Family poker is never capped. A table with any AI seated counts as solo play (low limits, cap applies), so the
-  dealer's AI seats cannot be used to get round the cap.
+- The cap counts winnings only, not the day's net: the profit on each winning hand, spin or round, not counting
+  the returned stake. Losing never gives room back. Someone can lose 300, win 200 at a weekend and end 100 down.
+- A win that crosses the cap is trimmed, and solo games then close until the next day.
+- A table with any AI seated counts as solo play (low limits, cap applies), even with several people at it.
+- Family blackjack and roulette are uncapped, although their winnings are new chips from the house.
 - Balances cannot go below zero.
 
 ## Family poker
@@ -57,7 +71,7 @@ A was chosen: it keeps chips safe without building a game server. Solo games can
   "Reset scores" go.
 
 ## Screens
-- Home: your balance, today's earnings against the cap, and a card per game.
+- Home: your balance, today's solo winnings against the cap, and a card per game.
 - History: every change to your balance, with when and why.
 - Leaderboard: the family's balances.
 - Dealer home: open the poker table, manage people.
@@ -74,9 +88,12 @@ A was chosen: it keeps chips safe without building a game server. Solo games can
 
 ## Order of work
 1. Bank, accounts, family poker using carried balances, leaderboard and history, the Emerald Table name.
-2. Solo poker with limits, the weekday cap and the Monday top-up.
-3. Roulette.
-4. Later, each with its own design: chess bets and other games.
+2. Solo poker with limits, the winnings cap and the Monday top-up.
+3. Blackjack, roulette and Higher or Lower.
+4. Horse racing.
+5. Chess and Battleships.
+
+Each new game in steps 3 to 5 gets its own short design before it is built.
 
 The web address stays as it is for now, so existing home-screen icons keep working.
 
