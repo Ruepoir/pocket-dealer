@@ -20,11 +20,33 @@
     const player = account.role === 'player';
     $('hello').textContent = account.name;
     $('roleName').textContent = player ? 'Player' : 'Dealer';
-    $('openJoin').hidden = $('openHelp').hidden = $('bank').hidden = !player;
+    $('openJoin').hidden = $('openAi').hidden = $('bank').hidden = !player;
     $('openTable').hidden = player;
+    showGames(player);
     $('resume').hidden = player || !(store.get('pd-table') || {}).game;
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     if (player) showBalance(account);
+  }
+  function showGames(player) {
+    $('games').replaceChildren(...GAMES.filter(g => player || g.multi).map(g => {
+      const box = el('div', 'game' + (g.ready ? '' : ' soon'));
+      box.dataset.game = g.id;
+      const thumb = el('button', 'thumb');
+      thumb.type = 'button';
+      thumb.innerHTML = g.thumb; // our own drawings, never anything typed by a person
+      thumb.append(el('b', '', g.name));
+      thumb.disabled = !g.ready;
+      thumb.onclick = () => { $('gameName').textContent = g.name; $('gameDialog').showModal(); };
+      box.append(thumb);
+      if (!g.ready) box.append(el('p', 'muted', 'Coming soon'));
+      else if (player) {
+        const help = el('button', 'small', 'Tutorial');
+        help.type = 'button';
+        help.dataset.help = '';
+        box.append(help);
+      }
+      return box;
+    }));
   }
   async function showBalance(account) {
     const put = (chips, note) => {
@@ -60,10 +82,9 @@
   };
 
   /* The dealer chooses how the table runs before the lobby exists. */
-  function setUp(bots) {
+  function setUp() {
     const last = Object.assign({ startChips: 1000, sb: 5, bb: 10, blindsEvery: 0, timer: 0, bots: 0, hints: false, showChips: true, topUp: false },
       store.get('pd-setup'));
-    if (bots !== undefined) last.bots = bots;
     for (const field of $('setupForm').elements) {
       if (!field.name) continue;
       if (field.type === 'checkbox') field.checked = !!last[field.name];
@@ -82,19 +103,19 @@
     location.href = 'table.html';
   };
   $('closeSetup').onclick = () => $('setupDialog').close();
-  $('openTable').onclick = () => setUp();
+  $('openTable').onclick = () => { $('gameDialog').close(); setUp(); };
   $('resume').onclick = () => { // for when the app was closed by mistake: same chips, same settings
     try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ }
     location.href = 'table.html';
   };
-  $('openAi').onclick = () => $('aiDialog').showModal();
+  $('closeGame').onclick = () => $('gameDialog').close();
+  $('openAi').onclick = () => { $('gameDialog').close(); $('aiDialog').showModal(); };
   $('closeAi').onclick = () => $('aiDialog').close();
   for (const b of document.querySelectorAll('[data-ai]')) b.onclick = () => {
     $('aiDialog').close();
-    if (getAccount().role === 'dealer') setUp(Number(b.dataset.ai));
-    else location.href = 'play.html?solo=' + b.dataset.ai;
+    location.href = 'play.html?solo=' + b.dataset.ai;
   };
-  $('openJoin').onclick = () => { $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
+  $('openJoin').onclick = () => { $('gameDialog').close(); $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
   $('closeJoin').onclick = () => $('joinDialog').close();
   $('codeForm').onsubmit = e => {
     e.preventDefault();
@@ -140,7 +161,7 @@
       if (found) {
         const room = roomFrom(found.data);
         if (room) { stopScan(); return join(room); }
-        $('scanNote').textContent = 'That is not a Pocket Dealer code.';
+        $('scanNote').textContent = 'That is not an Emerald Table code.';
       }
     }
     scanTimer = setTimeout(look, 180);

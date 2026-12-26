@@ -220,5 +220,5 @@
   back.onclick = () => show(page - 1);
   next.onclick = () => page === PAGES.length - 1 ? dialog.close() : show(page + 1);
   close.onclick = () => dialog.close();
-  for (const b of document.querySelectorAll('[data-help]')) b.onclick = () => { show(0); dialog.showModal(); };
+  document.addEventListener('click', e => { if (e.target.closest('[data-help]')) { show(0); dialog.showModal(); } });
 })();

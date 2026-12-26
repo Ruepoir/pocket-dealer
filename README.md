@@ -1,4 +1,4 @@
-# Pocket Dealer
+# Emerald Table
 
 Texas Hold'em with the iPad as dealer and table, and each player's phone as their hand. Play chips only.
 

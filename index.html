@@ -6,16 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
-<meta name="apple-mobile-web-app-title" content="Pocket Dealer">
+<meta name="apple-mobile-web-app-title" content="Emerald Table">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
 <link rel="stylesheet" href="style.css?v=10">
-<title>Pocket Dealer</title>
+<title>Emerald Table</title>
 </head>
 <body class="player home">
 <main>
   <form id="create" hidden>
-    <h1>Pocket Dealer</h1>
+    <h1>Emerald Table</h1>
     <p>Sign in to the family table. A new name makes a new account.</p>
     <label>House code <input id="house" maxlength="12" autocapitalize="characters" autocomplete="off" required></label>
     <label>Your name <input id="name" maxlength="16" autocomplete="off" required></label>
@@ -32,13 +32,18 @@
       <div id="stacks"></div>
       <div class="muted" id="bankNote"></div>
     </div>
+    <div id="games"></div>
+    <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
+  </section>
+
+  <dialog id="gameDialog">
+    <h2 id="gameName">Poker</h2>
     <button id="openJoin" class="primary wide">Join lobby</button>
     <button id="openTable" class="primary wide">New lobby</button>
     <button id="resume" class="wide" hidden>Resume last lobby</button>
-    <button id="openAi" class="wide">Play with AI</button>
-    <button id="openHelp" class="wide" data-help>Interactive tutorial</button>
-    <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
-  </section>
+    <button id="openAi" class="wide">Practise with AI</button>
+    <button id="closeGame" class="small">Cancel</button>
+  </dialog>
 
   <dialog id="joinDialog">
     <h2>Join lobby</h2>
@@ -95,6 +100,7 @@
 <script src="bank-config.js?v=10"></script>
 <script src="bank.js?v=10"></script>
 <script src="common.js?v=10"></script>
+<script src="games.js?v=10"></script>
 <script src="start.js?v=10"></script>
 <script src="tutorial.js?v=10"></script>
 </body>

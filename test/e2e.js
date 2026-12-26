@@ -40,6 +40,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
   try {
     await signInChecks(t);
+    await gameListChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -68,4 +69,33 @@ async function signInChecks({ open, signIn, text, padSize }) {
   await asha.click('#openPrefs');
   await asha.click('text=Sign out');
   await asha.waitForSelector('#create:not([hidden])');
+}
+
+async function gameListChecks({ open, signIn, text, padSize }) {
+  const asha = await open();
+  await signIn(asha, 'Asha', '1111');
+  await asha.waitForSelector('#games .game');
+  assert.equal(await asha.title(), 'Emerald Table');
+  assert.equal(await asha.locator('#games .game').count(), 7);
+  const thumb = await asha.locator('[data-game=poker] .thumb').boundingBox();
+  const tutorial = asha.locator('[data-game=poker] >> text=Tutorial');
+  const below = await tutorial.boundingBox();
+  assert.ok(below.y >= thumb.y + thumb.height - 1 && below.y < thumb.y + thumb.height + 30, 'tutorial sits under the thumbnail');
+  assert.equal(await asha.locator('#games >> text=Coming soon').count(), 6);
+  await tutorial.click();
+  await asha.waitForSelector('dialog.tutorial[open]');
+  await asha.keyboard.press('Escape');
+  await asha.click('[data-game=poker] .thumb');
+  assert.ok(await asha.locator('#openJoin').isVisible() && await asha.locator('#openAi').isVisible());
+  assert.ok(await asha.locator('#openTable').isHidden());
+
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.waitForSelector('#games .game');
+  assert.equal(await pad.locator('#games .game').count(), 6);
+  assert.equal(await pad.locator('[data-game=higher]').count(), 0);
+  assert.equal(await pad.locator('#games >> text=Tutorial').count(), 0);
+  await pad.click('[data-game=poker] .thumb');
+  assert.ok(await pad.locator('#openTable').isVisible());
+  assert.ok(await pad.locator('#openAi').isHidden() && await pad.locator('#openJoin').isHidden());
 }
