@@ -2,6 +2,9 @@
 (function () {
   const account = getAccount();
   if (!account || account.role !== 'dealer') return location.replace('index.html');
+  let opened = null;
+  try { opened = sessionStorage.getItem('pd-open'); } catch (e) { opened = '1'; }
+  if (!opened) return location.replace('index.html'); // a fresh launch starts at Home
   const dealer = account.name;
   applyPrefs();
   let before = null; // last drawn state, so only changes are animated

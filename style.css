@@ -169,3 +169,23 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .pile .chip:nth-child(5) { z-index: 4; } .pile .chip:nth-child(6) { z-index: 5; } .pile .chip:nth-child(7) { z-index: 6; }
 .pile .chip:nth-child(8) { z-index: 7; } .pile .chip:nth-child(9) { z-index: 8; } .pile .chip:nth-child(10) { z-index: 9; }
 .pile { isolation: isolate; }
+
+/* The whole game is on the felt, players and their cards included. */
+#felt { border-radius: 64px; }
+#seats { margin-top: 18px; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#seats:empty { margin: 0; }
+.seat { background: #0e4a30; padding: 10px; }
+#felt .small-cards { --w: 52px; }
+/* A sideways iPad is short, so everything closes up to keep the whole table on screen. */
+@media (orientation: landscape) and (max-height: 900px) {
+  .table header { padding: 6px 16px; }
+  #join.compact img { width: 64px; height: 64px; }
+  #join.compact .muted { display: none; }
+  #felt { margin: 8px 0; padding: 8px 12px; border-width: 10px; }
+  #felt .cards { --w: 66px; }
+  #felt .small-cards { --w: 44px; }
+  #felt #pot { font-size: 24px; min-height: 30px; }
+  #message { margin: 6px 0; }
+  #seats { margin-top: 6px; }
+  .seat .give { margin-top: 2px; }
+}

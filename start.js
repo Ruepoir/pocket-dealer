@@ -34,7 +34,7 @@
     show();
   };
 
-  $('openTable').onclick = () => { location.href = 'table.html'; };
+  $('openTable').onclick = () => { try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ } location.href = 'table.html'; };
   $('openJoin').onclick = () => { $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
   $('closeJoin').onclick = () => $('joinDialog').close();
   $('codeForm').onsubmit = e => {

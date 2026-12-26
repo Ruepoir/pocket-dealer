@@ -36,7 +36,13 @@ document.addEventListener('click', keepAwake);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 /* ---- Account and settings, saved on this device ---- */
-const getAccount = () => { const a = store.get('pd-account'); return a && a.name && (a.role === 'dealer' || a.role === 'player') ? a : null; };
+const getAccount = () => {
+  let a = store.get('pd-account');
+  // A dealer set up before accounts existed keeps their name.
+  const old = !a && store.get('pd-dealer');
+  if (old) { a = { name: old, role: 'dealer' }; store.set('pd-account', a); }
+  return a && a.name && (a.role === 'dealer' || a.role === 'player') ? a : null;
+};
 const getPrefs = () => Object.assign({ sound: true, animations: true, fourColour: false }, store.get('pd-prefs'));
 function applyPrefs() {
   const p = getPrefs();
