@@ -267,3 +267,13 @@ dialog { max-height: 92vh; overflow-y: auto; }
 .front .pile .chip:last-child span { font-size: 9px; }
 .front .count { font-size: 10px; margin-top: 1px; }
 .action { margin-top: 3px; padding: 1px 10px; border-radius: 10px; background: #f2c14e; color: #17231d; font-weight: 700; font-size: 14px; }
+#noteShown { margin: 6px 12px; padding: 10px; border-radius: 12px; background: #f2c14e; color: #17231d; font-weight: 700; }
+#noteShown[hidden], #noteRow[hidden] { display: none; }
+#seatDialog label { display: block; margin: 8px 0; }
+#seatDialog .row { margin: 8px 0; }
+#seatDialog select, #noteText { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 0; }
+#hint.closed { border-color: transparent; background: transparent; text-align: center; padding: 2px 12px; }
+#hint.closed .muted { margin: 0; min-height: 0; }
+.offer { background: #0b3424; border: 2px solid #f2c14e; border-radius: 14px; padding: 8px 14px; margin: 8px auto; max-width: 640px; text-align: center; }
+.offer .row { justify-content: center; margin-top: 6px; }
+.offer .row button { flex: 0 1 auto; margin: 0; }

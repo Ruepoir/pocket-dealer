@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <title>Pocket Dealer</title>
 </head>
 <body class="table">
@@ -31,6 +31,7 @@
   <section id="bots"><span class="muted">AI players</span>
     <button class="small" data-bots="0">None</button><button class="small" data-bots="3">3</button><button class="small" data-bots="4">4</button><button class="small" data-bots="5">5</button><button class="small" data-bots="6">6</button>
   </section>
+  <section id="offers" aria-live="polite"></section>
   <section id="felt">
     <div id="shoe" class="card back" aria-hidden="true"></div>
     <div id="pot"></div>
@@ -59,30 +60,28 @@
 <dialog id="scores">
   <form method="dialog">
     <h2>Scores</h2>
-    <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
+    <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>All time</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
     <button class="primary">Close</button>
   </form>
 </dialog>
 <dialog id="seatDialog">
   <form method="dialog">
     <h2 id="seatName"></h2>
-    <label>Chips to give <input id="giveAmount" type="number" inputmode="numeric" min="1" max="1000000"></label>
-    <div class="row">
-      <button value="chips" class="primary">Give chips</button>
-    </div>
+    <label>Chips <input id="giveAmount" type="number" inputmode="numeric" min="1" max="1000000"></label>
+    <div class="row"><button value="chips" class="primary">Top up</button><button value="fine" class="danger">Penalise</button></div>
     <p class="muted" id="giveNote"></p>
-    <div class="row">
-      <button value="fold" id="foldFor">Fold for them</button>
-      <button value="remove" class="danger">Remove player</button>
-      <button value="cancel">Close</button>
-    </div>
+    <label>Hints for this player <select id="seatHints"><option value="">Same as the table</option><option value="on">On</option><option value="off">Off</option></select></label>
+    <div class="row"><button value="sit" id="sitBtn">Sit out</button><button value="miss1">Miss 1 hand</button><button value="miss3">Miss 3 hands</button></div>
+    <div class="row"><button value="button">Dealer button next</button><button value="fold" id="foldFor">Fold for them</button></div>
+    <div id="noteRow"><label>Message to their phone <input id="noteText" maxlength="80" autocomplete="off"></label><button value="note" class="wide">Send message</button></div>
+    <div class="row"><button value="remove" class="danger">Remove player</button><button value="cancel">Close</button></div>
   </form>
 </dialog>
-<script src="vendor/peerjs.min.js?v=7"></script>
-<script src="vendor/qrcode.js?v=7"></script>
-<script src="engine.js?v=7"></script>
-<script src="common.js?v=7"></script>
-<script src="bot.js?v=7"></script>
-<script src="table.js?v=7"></script>
+<script src="vendor/peerjs.min.js?v=8"></script>
+<script src="vendor/qrcode.js?v=8"></script>
+<script src="engine.js?v=8"></script>
+<script src="common.js?v=8"></script>
+<script src="bot.js?v=8"></script>
+<script src="table.js?v=8"></script>
 </body>
 </html>

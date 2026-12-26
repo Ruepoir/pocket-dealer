@@ -169,3 +169,47 @@ test('chips given during a hand arrive when it ends and are not winnings', () =>
   assert.equal(g.players[0].chips, 1495);
   assert.equal(P.scores(g).find(r => r.name === 'P0').net, -5);
 });
+
+test('dealer controls: penalty, sitting out, missed hands, button and hints', () => {
+  const g = table(1000, 1000, 1000);
+  P.takeChips(g, 0, 200);
+  assert.equal(g.players[0].chips, 800);
+  assert.equal(P.scores(g).find(r => r.name === 'P0').net, -200);
+  P.sitOut(g, 1, true);
+  P.startHand(g);
+  assert.equal(g.players[1].inHand, false);
+  assert.equal(g.players[1].cards.length, 0);
+  P.takeChips(g, 0, 100);
+  assert.equal(g.bank['n:p0'].fine, 100); // waits for the hand to end
+  P.act(g, g.turnSeat, 'fold');
+  assert.equal(g.bank['n:p0'].fine, 0);
+  assert.equal(sum(g), 2700);
+  P.sitOut(g, 1, false); P.missHands(g, 2, 1); P.buttonTo(g, 1);
+  P.startHand(g);
+  assert.equal(g.dealerSeat, 1);
+  assert.equal(g.players[2].inHand, false);
+  P.act(g, g.turnSeat, 'fold');
+  P.startHand(g);
+  assert.equal(g.players[2].inHand, true);
+  g.players[0].hints = true;
+  assert.equal(P.view(g, 0).settings.hints, true);
+  assert.equal(P.view(g, 1).settings.hints, false);
+});
+
+test('a new lobby starts level and offers returning players their old stack', () => {
+  const g = table(1000, 1000);
+  P.startHand(g); P.act(g, g.turnSeat, 'fold');
+  const next = P.newLobby(g);
+  const back = P.addPlayer(next, 'new-id-1', 'P0');
+  assert.equal(back.chips, 1000);
+  assert.equal(P.view(next, null).players[0].offer, 995);
+  assert.equal(P.view(next, back.seat).players[0].offer, 0); // only the dealer is asked
+  P.carryOn(next, back.seat, true);
+  assert.equal(back.chips, 995);
+  P.setStartChips(next, 2000);
+  assert.equal(back.chips, 995);
+  assert.equal(P.scores(next)[0].allTime, -5);
+  const other = P.addPlayer(next, 'new-id-2', 'P1');
+  P.carryOn(next, other.seat, false);
+  assert.equal(other.chips, 2000);
+});

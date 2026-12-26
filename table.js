@@ -20,7 +20,7 @@
     if (sessionStorage.getItem('pd-new')) { setup = store.get('pd-setup'); sessionStorage.removeItem('pd-new'); }
   } catch (e) { /* private mode */ }
   if (setup) {
-    if (setup.fresh) game = Poker.createGame(game.settings); // same table code, empty books
+    game = Poker.newLobby(game); // same table code, everyone level again
     for (const k of ['sb', 'bb', 'blindsEvery', 'timer', 'hints', 'showChips', 'topUp']) game.settings[k] = setup[k];
     Poker.setStartChips(game, setup.startChips);
   }
@@ -169,7 +169,7 @@
     $('potChips').replaceChildren(...(chipsOn && potOpen && potValue ? [chipStacks(potValue)] : []));
     $('felt').classList.toggle('chips-on', chipsOn);
     const turn = v.players.find(p => p.seat === v.turnSeat);
-    const ready = v.players.filter(p => p.chips > 0).length;
+    const ready = v.players.filter(Poker.canPlay).length;
     $('message').textContent = turn ? turn.name + "'s turn"
       : v.results ? v.results.map(r => r.name + ' wins ' + r.amount + (r.hand ? ' with ' + r.hand.toLowerCase() : '')).join(' · ')
       : ready < 2 ? 'Waiting for at least 2 players' : 'Ready when you are';
@@ -178,6 +178,15 @@
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
     $('join').classList.toggle('compact', v.handNo > 0);
     $('setup').hidden = v.handNo > 0;
+    $('offers').replaceChildren(...v.players.filter(p => p.offer).map(p => {
+      const box = el('div', 'offer'), usual = game.settings.startChips, gap = p.offer - usual;
+      box.append(el('div', '', p.name + ' had ' + p.offer + ' last time. This lobby starts at ' + usual + ' (' + (gap > 0 ? '+' : '') + gap + ').'));
+      const row = el('div', 'row'), keep = el('button', 'small primary', 'Carry on with ' + p.offer), start = el('button', 'small', 'Start at ' + usual);
+      keep.onclick = () => { Poker.carryOn(game, p.seat, true); update(); };
+      start.onclick = () => { Poker.carryOn(game, p.seat, false); update(); };
+      row.append(keep, start); box.append(row);
+      return box;
+    }));
     const botCount = game.players.filter(p => Bot.isBot(p.id) && !p.leaving).length;
     for (const b of document.querySelectorAll('[data-bots]')) b.classList.toggle('primary', Number(b.dataset.bots) === botCount);
     for (const [field, k] of [['setupChips', 'startChips'], ['setupSb', 'sb'], ['setupBb', 'bb']])
@@ -203,9 +212,9 @@
       }
       seat.append(front);
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
-        el('div', 'muted', !here(id) ? 'Disconnected' : [p.last, p.bet || ''].join(' ').trim()));
+        el('div', 'muted', !here(id) ? 'Disconnected' : p.sitOut ? 'Sitting out' : p.skip && !p.inHand ? 'Misses ' + p.skip + ' more' : [p.last, p.bet || ''].join(' ').trim()));
       if (p.pending) seat.append(el('div', 'muted', '+' + p.pending + ' after this hand'));
-      seat.append(el('div', 'give', 'Give chips'));
+      seat.append(el('div', 'give', 'Manage'));
       seat.onclick = () => openSeat(p.seat);
       return seat;
     }));
@@ -231,14 +240,35 @@
     $('seatName').textContent = p.name;
     $('foldFor').hidden = !(Poker.betting(game) && p.inHand && !p.folded);
     $('giveAmount').value = game.settings.startChips;
-    $('giveNote').textContent = Poker.betting(game) && p.inHand ? 'They are in this hand, so the chips arrive when it ends.' : '';
+    $('giveNote').textContent = Poker.betting(game) && p.inHand ? 'They are in this hand, so changes take effect after it.' : '';
+    $('seatHints').value = typeof p.hints === 'boolean' ? (p.hints ? 'on' : 'off') : '';
+    $('sitBtn').textContent = p.sitOut || p.skip ? 'Bring back in' : 'Sit out';
+    $('noteRow').hidden = Bot.isBot(p.id);
+    $('noteText').value = '';
     $('seatDialog').returnValue = 'cancel';
     $('seatDialog').showModal();
   }
+  // Hints apply as soon as they are picked, whichever button closes the menu.
+  $('seatHints').onchange = () => {
+    const p = game.players.find(x => x.seat === selected), value = $('seatHints').value;
+    if (!p) return;
+    p.hints = value ? value === 'on' : null;
+    update();
+  };
+  $('noteText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('seatDialog').close('note'); } });
   $('seatDialog').addEventListener('close', () => {
     const what = $('seatDialog').returnValue;
     if (what === 'fold') Poker.forceFold(game, selected);
     else if (what === 'chips') { if (!Poker.addChips(game, selected, Math.min(1000000, Number($('giveAmount').value)))) return; }
+    else if (what === 'fine') { if (!Poker.takeChips(game, selected, Math.min(1000000, Number($('giveAmount').value)))) return; }
+    else if (what === 'sit') { const p = game.players.find(x => x.seat === selected); if (p) Poker.sitOut(game, selected, !(p.sitOut || p.skip)); }
+    else if (what === 'miss1' || what === 'miss3') Poker.missHands(game, selected, what === 'miss1' ? 1 : 3);
+    else if (what === 'button') Poker.buttonTo(game, selected);
+    else if (what === 'note') {
+      const p = game.players.find(x => x.seat === selected), conn = p && conns.get(p.id), text = $('noteText').value.trim();
+      if (conn && conn.open && text) conn.send({ type: 'note', message: text });
+      return;
+    }
     else if (what === 'remove') {
       const p = game.players.find(x => x.seat === selected);
       const conn = p && conns.get(p.id);
@@ -275,6 +305,7 @@
     }
     else if (what === 'reset' && confirm('Reset all scores? Everyone goes back to the starting chips.')) {
       const fresh = Poker.createGame(game.settings);
+      fresh.past = game.past;
       game.players.filter(p => !p.leaving).forEach(p => Poker.addPlayer(fresh, p.id, p.name));
       game = fresh;
     } else return;
@@ -283,7 +314,7 @@
   $('openScores').onclick = () => {
     const rows = Poker.scores(game).map(r => {
       const tr = el('tr');
-      tr.append(el('td', '', r.name), el('td', '', r.chips), el('td', '', (r.net > 0 ? '+' : '') + r.net), el('td', '', r.wins + ' of ' + r.hands));
+      tr.append(el('td', '', r.name), el('td', '', r.chips), el('td', '', (r.net > 0 ? '+' : '') + r.net), el('td', '', (r.allTime > 0 ? '+' : '') + r.allTime), el('td', '', r.wins + ' of ' + r.hands));
       return tr;
     });
     $('scoreRows').replaceChildren(...rows);

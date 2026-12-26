@@ -17,6 +17,7 @@
     $('roleName').textContent = player ? 'Player' : 'Dealer';
     $('openJoin').hidden = $('openHelp').hidden = $('bank').hidden = !player;
     $('openTable').hidden = player;
+    $('resume').hidden = player || !(store.get('pd-table') || {}).game;
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     const bank = store.get('pd-chips');
     $('balance').textContent = bank ? bank.chips : '—';
@@ -39,7 +40,6 @@
     const last = Object.assign({ startChips: 1000, sb: 5, bb: 10, blindsEvery: 0, timer: 0, bots: 0, hints: false, showChips: true, topUp: false },
       store.get('pd-setup'));
     if (bots !== undefined) last.bots = bots;
-    last.fresh = '';
     for (const field of $('setupForm').elements) {
       if (!field.name) continue;
       if (field.type === 'checkbox') field.checked = !!last[field.name];
@@ -49,7 +49,7 @@
   }
   $('setupForm').onsubmit = e => {
     e.preventDefault();
-    const f = $('setupForm').elements, setup = { fresh: !!f.fresh.value, bots: Number(f.bots.value) };
+    const f = $('setupForm').elements, setup = { bots: Number(f.bots.value) };
     for (const k of ['startChips', 'sb', 'bb', 'blindsEvery', 'timer']) setup[k] = Math.floor(Number(f[k].value)) || 0;
     for (const k of ['hints', 'showChips', 'topUp']) setup[k] = f[k].checked;
     setup.sb = Math.max(1, setup.sb); setup.bb = Math.max(setup.sb, setup.bb); setup.startChips = Math.max(10, setup.startChips);
@@ -59,6 +59,10 @@
   };
   $('closeSetup').onclick = () => $('setupDialog').close();
   $('openTable').onclick = () => setUp();
+  $('resume').onclick = () => { // for when the app was closed by mistake: same chips, same settings
+    try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ }
+    location.href = 'table.html';
+  };
   $('openAi').onclick = () => $('aiDialog').showModal();
   $('closeAi').onclick = () => $('aiDialog').close();
   for (const b of document.querySelectorAll('[data-ai]')) b.onclick = () => {

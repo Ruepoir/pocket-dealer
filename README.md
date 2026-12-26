@@ -5,17 +5,21 @@ Texas Hold'em with the iPad as dealer and table, and each player's phone as thei
 ## Play
 1. Open the site and make an account: a name, and Player or Dealer. It stays on that device until you reset it in Settings.
    Use Share > Add to Home Screen for an app icon, and make the account from the icon.
-2. Dealer (the iPad): tap Open table, set chips and blinds, then Deal once two players have joined.
+2. Dealer (the iPad): tap New lobby, set chips and blinds, then Deal once two players have joined.
 3. Players: tap Join lobby, then scan the QR code or type the table code.
 
-Chips are kept by the dealer against each name. The dealer does not play; tap a player to give chips, fold for them
-or remove them. Players have an interactive tutorial on their home screen. Everyone needs internet, and the
+Chips are kept by the dealer against each name. The dealer does not play; tap a player to top up or penalise them, set
+their hints, sit them out, move the button, send a message, fold for them or remove them. Players have an interactive tutorial on their home screen. Everyone needs internet, and the
 iPad screen must stay on.
 
 ## Table setup
-Open table asks how the game should run: keep saved chips or start fresh, starting chips, blinds (and whether they
+Open table asks how the game should run: start everyone fresh (the default, with scores still adding up) or carry on chips, starting chips, blinds (and whether they
 double), turn timer, AI players, hints, pot chips on or off, and automatic top-ups. Table settings changes most
 of these later. If hints are allowed, each player chooses whether to see them.
+
+## Chips between lobbies
+Every new lobby starts everyone level. When someone who has played before joins, the dealer chooses whether they get
+their old stack back. Scores show this lobby and all time. Resume last lobby reopens the previous one as it was.
 
 ## Playing with AI
 Tap **Play with AI** on the home screen and pick 3 to 6 computer players. On a player's device this is a solo practice

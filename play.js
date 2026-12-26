@@ -59,6 +59,12 @@
       if (msg.fatal || !view) { stop(msg.message); return; }
       return status(msg.message);
     }
+    if (msg.type === 'note') {
+      $('noteShown').textContent = 'Dealer: ' + String(msg.message).slice(0, 80);
+      $('noteShown').hidden = false;
+      setTimeout(() => { $('noteShown').hidden = true; }, 8000);
+      return;
+    }
     if (msg.type !== 'state') return;
     clearTimeout(timer);
     const wasMine = view && view.turnSeat === view.you.seat;
@@ -114,6 +120,7 @@
     // A player's own screen says nothing about anyone else: that is what the table is for.
     const win = view.results && view.results.find(r => r.seat === p.seat);
     status(o ? 'Your turn'
+      : p.sitOut ? 'The dealer has sat you out'
       : win ? 'You win ' + win.amount + (win.hand ? ' (' + win.hand.toLowerCase() + ')' : '')
       : view.results ? 'Hand over'
       : turn ? (p.folded ? 'You folded' : p.allIn ? 'You are all in' : 'Waiting for your turn')
@@ -203,6 +210,8 @@
     const on = view.settings.hints && hintChoice() && view.you.options;
     $('hint').hidden = !on;
     if (!on) return;
+    $('hint').classList.toggle('closed', !peeking);
+    if (!peeking) return $('hint').replaceChildren(el('div', 'muted', 'Hint hidden - see cards to show'));
     const key = [view.handNo, view.phase, view.currentBet, view.pot].join();
     if (hintCache.key !== key) hintCache = { key, hint: Hints.hint(view) };
     const h = hintCache.hint;
@@ -236,7 +245,7 @@
   $('allBtn').onclick = () => { picked = limits().max; drawPicker(); };
   $('confirmPick').onclick = () => { const to = limits().bet + picked; openPicker(false); act('raise', to); };
 
-  const peek = on => { if (on === peeking) return; peeking = on; if (view) renderCards('turn-over'); };
+  const peek = on => { if (on === peeking) return; peeking = on; if (view) { renderCards('turn-over'); showHint(); } };
   $('peek').addEventListener('pointerdown', e => { e.preventDefault(); peek(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('peek').addEventListener(ev, () => peek(false));
   $('peek').addEventListener('contextmenu', e => e.preventDefault());

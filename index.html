@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <title>Pocket Dealer</title>
 </head>
 <body class="player home">
@@ -34,7 +34,8 @@
       <div class="muted" id="bankNote"></div>
     </div>
     <button id="openJoin" class="primary wide">Join lobby</button>
-    <button id="openTable" class="primary wide">Open table</button>
+    <button id="openTable" class="primary wide">New lobby</button>
+    <button id="resume" class="wide" hidden>Resume last lobby</button>
     <button id="openAi" class="wide">Play with AI</button>
     <button id="openHelp" class="wide" data-help>Interactive tutorial</button>
     <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
@@ -54,7 +55,6 @@
   <dialog id="setupDialog">
     <h2>Set up the table</h2>
     <form id="setupForm">
-      <label>Chips <select name="fresh"><option value="">Carry on with saved chips</option><option value="1">Everyone starts fresh</option></select></label>
       <label>Starting chips <input name="startChips" type="number" inputmode="numeric" min="10" required></label>
       <div class="pair"><label>Small blind <input name="sb" type="number" inputmode="numeric" min="1" required></label>
         <label>Big blind <input name="bb" type="number" inputmode="numeric" min="1" required></label></div>
@@ -92,9 +92,9 @@
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=7"></script>
-<script src="common.js?v=7"></script>
-<script src="start.js?v=7"></script>
-<script src="tutorial.js?v=7"></script>
+<script src="vendor/jsQR.js?v=8"></script>
+<script src="common.js?v=8"></script>
+<script src="start.js?v=8"></script>
+<script src="tutorial.js?v=8"></script>
 </body>
 </html>

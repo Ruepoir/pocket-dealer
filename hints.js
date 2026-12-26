@@ -56,7 +56,7 @@
     let suggestion;
     if (strength === 'strong') suggestion = o.canRaise ? bet(power > 2.2 ? 0.25 : 0.12) + '.' : o.canCheck ? 'check.' : 'call.';
     else if (o.canCheck) suggestion = 'check. It costs nothing to see more.';
-    else if (strength === 'fair' && (eq > price || chips === 'ahead') && o.toCall < me.chips * 0.35)
+    else if (strength === 'fair' && (eq > price || chips === 'ahead' || o.toCall <= me.chips * 0.03) && o.toCall < me.chips * 0.35)
       suggestion = chips === 'ahead' ? 'you’re ahead on chips, so call ' + o.toCall + ' and let it play out.' : 'call ' + o.toCall + ', but don’t raise.';
     else if (eq > price + 0.05 && o.toCall <= me.chips * 0.05) suggestion = 'call ' + o.toCall + ' as it is cheap, and play carefully.';
     else suggestion = (chips === 'behind' ? 'you’re behind on chips, so ' : '') + 'fold. Play it carefully if you stay in.';

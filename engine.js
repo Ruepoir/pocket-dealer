@@ -56,7 +56,7 @@
     return {
       settings: Object.assign({ startChips: 1000, sb: 5, bb: 10, hints: false, showChips: true, timer: 0, blindsEvery: 0, topUp: false }, settings),
       players: [], phase: 'lobby', board: [], deck: [], dealerSeat: -1, turnSeat: null,
-      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {},
+      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {}, past: {},
     };
   }
   const bySeat = (g, seat) => g.players.find(p => p.seat === seat);
@@ -83,17 +83,44 @@
     const p = { id, seat: g.nextSeat++, name: record.name, chips: record.chips, bet: 0, total: 0, cards: [],
       inHand: false, folded: false, allIn: false, actedAt: null, last: '', leaving: false };
     g.players.push(p);
+    // Someone back from an earlier lobby: the dealer chooses whether they carry their old stack over.
+    const before = (g.past || {})[nameKey(name)];
+    if (before && !id.startsWith('bot:') && !record.hands && !record.asked && before.chips > 0 && before.chips !== record.chips)
+      record.offer = before.chips;
     return p;
+  }
+  /* Every lobby starts level. What people finished earlier ones with is kept, to offer back and for all-time scores. */
+  function newLobby(old, settings) {
+    const g = createGame(Object.assign({}, old.settings, settings));
+    g.past = Object.assign({}, old.past);
+    for (const [key, r] of Object.entries(old.bank)) {
+      if (!r.hands && r.chips === r.boughtIn && !r.carried) continue; // never did anything: keep what we knew
+      const was = g.past[key] || { net: 0, hands: 0, wins: 0 };
+      g.past[key] = { name: r.name, chips: r.chips, net: was.net + r.chips - r.boughtIn, hands: was.hands + r.hands, wins: was.wins + r.wins };
+    }
+    return g;
+  }
+  function carryOn(g, seat, yes) {
+    const p = bySeat(g, seat);
+    if (!p) return;
+    const record = g.bank[nameKey(p.name)];
+    if (yes && record.offer && !(betting(g) && p.inHand)) {
+      p.chips = record.chips = record.boughtIn = record.offer;
+      record.carried = true;
+    }
+    delete record.offer;
+    record.asked = true;
   }
   const remember = (g, p) => { g.bank[nameKey(p.name)].chips = p.chips; };
   /* A new starting amount applies to everyone who has not finished a hand yet. */
   function setStartChips(g, amount) {
     g.settings.startChips = amount;
     if (betting(g)) return;
-    for (const r of Object.values(g.bank)) if (!r.hands) r.chips = r.boughtIn = amount;
+    for (const r of Object.values(g.bank)) if (!r.hands && !r.carried) r.chips = r.boughtIn = amount;
     for (const p of g.players) p.chips = g.bank[nameKey(p.name)].chips;
   }
-  const scores = g => Object.values(g.bank).map(r => ({ name: r.name, chips: r.chips, net: r.chips - r.boughtIn, hands: r.hands, wins: r.wins }))
+  const scores = g => Object.values(g.bank).map(r => ({ name: r.name, chips: r.chips, net: r.chips - r.boughtIn, hands: r.hands, wins: r.wins,
+    allTime: r.chips - r.boughtIn + (((g.past || {})[nameKey(r.name)] || {}).net || 0) }))
     .sort((a, b) => b.net - a.net || b.chips - a.chips);
   /* Removes now if between hands; otherwise folds and removes after the hand. */
   function removePlayer(g, seat) {
@@ -114,12 +141,34 @@
   /* Handed over between hands, so a gift never changes a bet that is being made. */
   function payPending(g) {
     for (const [key, record] of Object.entries(g.bank)) {
-      if (!record.pending) continue;
       const p = g.players.find(x => nameKey(x.name) === key);
+      if (record.fine && !(p && betting(g) && p.inHand)) {
+        const n = Math.min(record.fine, p ? p.chips : record.chips);
+        if (p) p.chips -= n;
+        record.chips -= n; record.fine = 0;
+      }
+      if (!record.pending) continue;
       if (p) p.chips += record.pending;
       record.chips += record.pending; record.boughtIn += record.pending; record.pending = 0;
     }
   }
+
+  /* A penalty counts against the player's score. Like a gift, it waits until their hand is over. */
+  function takeChips(g, seat, amount) {
+    const p = bySeat(g, seat);
+    amount = Math.floor(amount);
+    if (!p || !(amount > 0)) return false;
+    const record = g.bank[nameKey(p.name)];
+    record.fine = (record.fine || 0) + amount;
+    if (!(betting(g) && p.inHand)) payPending(g);
+    return true;
+  }
+  const canPlay = p => p.chips > 0 && !p.sitOut && !p.skip;
+  /* Sitting out lasts until the dealer says otherwise; missing hands counts itself down. */
+  function sitOut(g, seat, on) { const p = bySeat(g, seat); if (p) { p.sitOut = on; if (!on) p.skip = 0; } }
+  function missHands(g, seat, count) { const p = bySeat(g, seat); if (p) p.skip = count; }
+  /* The button moves to this player on the next deal (or the next one along if they are not playing). */
+  function buttonTo(g, seat) { if (bySeat(g, seat)) g.dealerSeat = seat - 0.5; }
 
   /* First player after `seat`, going round the table, who passes `test`. */
   function nextAfter(g, seat, test) {
@@ -138,12 +187,13 @@
     if (betting(g)) throw new Error('A hand is already running');
     g.players = g.players.filter(p => !p.leaving);
     if (g.settings.topUp) for (const p of g.players) if (p.chips < g.settings.bb) addChips(g, p.seat, g.settings.startChips);
-    const playing = g.players.filter(p => p.chips > 0);
+    const playing = g.players.filter(canPlay);
     if (playing.length < 2) throw new Error('Need at least 2 players with chips');
     for (const p of g.players) {
       Object.assign(p, { bet: 0, total: 0, cards: [], folded: false, allIn: false, actedAt: null, last: '' });
-      p.inHand = p.chips > 0;
+      p.inHand = canPlay(p);
     }
+    for (const p of g.players) if (p.skip) p.skip--;
     const inHand = p => p.inHand;
     const every = g.settings.blindsEvery;
     if (every && g.handNo && g.handNo % every === 0) { g.settings.sb *= 2; g.settings.bb *= 2; }
@@ -275,6 +325,7 @@
       if (!p.inHand) continue;
       const record = g.bank[nameKey(p.name)];
       record.hands++;
+      delete record.offer; // too late to swap stacks once they have played
       if (g.results.some(r => r.seat === p.seat)) record.wins++;
     }
     payPending(g);
@@ -288,9 +339,11 @@
     const me = seat === null ? null : bySeat(g, seat);
     return {
       phase: g.phase, board: g.board.slice(), pot: total, currentBet: g.currentBet, turnSeat: g.turnSeat,
-      dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo, settings: g.settings,
-      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, bet: p.bet, total: p.total, last: p.last,
-        inHand: p.inHand, folded: p.folded, allIn: p.allIn,
+      dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo,
+      // The dealer can allow or block hints for one player, over the table's own setting.
+      settings: me && typeof me.hints === 'boolean' ? Object.assign({}, g.settings, { hints: me.hints }) : g.settings,
+      players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, offer: seat === null ? g.bank[nameKey(p.name)].offer || 0 : 0, bet: p.bet, total: p.total, last: p.last,
+        inHand: p.inHand, folded: p.folded, allIn: p.allIn, sitOut: !!p.sitOut, skip: p.skip || 0,
         cards: reveal && p.inHand && !p.folded ? p.cards.slice() : null })),
       you: me ? { seat: me.seat, cards: me.cards.slice(), options: options(g, seat),
         hand: me.cards.length && g.board.length >= 3 ? handName(evaluate(me.cards.concat(g.board))) : null } : null,
@@ -298,6 +351,6 @@
   }
 
   const api = { MAX_PLAYERS, newDeck, evaluate, compare, handName, createGame, addPlayer, removePlayer, addChips,
-    setStartChips, scores, startHand, act, options, forceFold, view, betting };
+    setStartChips, newLobby, carryOn, takeChips, canPlay, sitOut, missHands, buttonTo, scores, startHand, act, options, forceFold, view, betting };
   if (typeof module !== 'undefined') module.exports = api; else root.Poker = api;
 })(typeof window !== 'undefined' ? window : globalThis);
