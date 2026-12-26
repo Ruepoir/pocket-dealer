@@ -37,12 +37,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) keep
 
 /* ---- Account and settings, saved on this device ---- */
 const getAccount = () => {
-  let a = store.get('pd-account');
-  // A dealer set up before accounts existed keeps their name.
-  const old = !a && store.get('pd-dealer');
-  if (old) { a = { name: old, role: 'dealer' }; store.set('pd-account', a); }
-  return a && a.name && (a.role === 'dealer' || a.role === 'player') ? a : null;
+  const a = store.get('pd-account');
+  return a && a.name && a.token && (a.role === 'dealer' || a.role === 'player') ? a : null;
 };
+/* Forgets who is on this device. The bank keeps their chips; a saved table stays put. */
+function signOut() {
+  for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
+  location.replace('index.html');
+}
 const getPrefs = () => Object.assign({ sound: true, animations: true, fourColour: false }, store.get('pd-prefs'));
 function applyPrefs() {
   const p = getPrefs();

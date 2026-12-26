@@ -11,7 +11,12 @@
     applyPrefs();
     $('create').hidden = !!account;
     $('home').hidden = !account;
-    if (!account) return;
+    if (!account) {
+      // Accounts from before the bank keep their name, so only the code and PIN are new.
+      if (!$('name').value) $('name').value = (store.get('pd-account') || {}).name || store.get('pd-dealer') || '';
+      $('signNote').textContent = Bank.ready ? '' : 'The bank is not set up yet.';
+      return;
+    }
     const player = account.role === 'player';
     $('hello').textContent = account.name;
     $('roleName').textContent = player ? 'Player' : 'Dealer';
@@ -19,21 +24,39 @@
     $('openTable').hidden = player;
     $('resume').hidden = player || !(store.get('pd-table') || {}).game;
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-    const bank = store.get('pd-chips');
-    $('balance').textContent = bank ? bank.chips : 'No chips yet';
-    $('balance').classList.toggle('none', !bank);
-    $('stacks').replaceChildren(...(bank ? [chipStacks(bank.chips)] : []));
-    $('bankNote').textContent = bank ? 'At ' + (bank.dealer ? bank.dealer + '’s' : 'your last') + ' table' : 'Join a lobby to be given chips.';
+    if (player) showBalance(account);
+  }
+  async function showBalance(account) {
+    const put = (chips, note) => {
+      $('balance').textContent = chips === null ? '—' : chips;
+      $('balance').classList.toggle('none', chips === null);
+      $('stacks').replaceChildren(...(chips === null ? [] : [chipStacks(chips)]));
+      $('bankNote').textContent = note;
+    };
+    put(null, 'Asking the bank…');
+    try {
+      const me = await Bank.call('me', { p_token: account.token });
+      put(me.balance, me.available < me.balance ? (me.balance - me.available) + ' of them are on a table' : 'In the family bank');
+    } catch (e) {
+      if (e.code === 'not_signed_in') return signOut();
+      put(null, e.message);
+    }
   }
 
-  $('create').onsubmit = e => {
+  $('create').onsubmit = async e => {
     e.preventDefault();
-    const name = $('name').value.trim();
-    if (!name) return;
-    const role = new FormData($('create')).get('role');
-    store.set('pd-account', { name, role });
-    if (role === 'player' && ROOM.test(linked)) return join(linked);
-    show();
+    $('signNote').textContent = '';
+    const button = $('create').querySelector('button.primary');
+    button.disabled = true;
+    try {
+      const got = await Bank.call('join_house', { p_code: $('house').value, p_name: $('name').value, p_pin: $('pin').value });
+      store.set('pd-account', { name: got.name, role: got.role, token: got.token });
+      $('pin').value = '';
+      if (got.role === 'player' && ROOM.test(linked)) return join(linked);
+      show();
+    } catch (err) {
+      $('signNote').textContent = err.message;
+    } finally { button.disabled = false; }
   };
 
   /* The dealer chooses how the table runs before the lobby exists. */
@@ -135,12 +158,7 @@
     const prefs = getPrefs(); prefs[box.dataset.pref] = box.checked; store.set('pd-prefs', prefs); applyPrefs();
   };
   $('closePrefs').onclick = () => $('prefs').close();
-  $('reset').onclick = () => {
-    if (!confirm('Reset your account on this device?')) return;
-    // A new id too, so a table treats this as a new person. The dealer's saved table is left alone.
-    for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
-    location.replace('index.html');
-  };
+  $('reset').onclick = () => { if (confirm('Sign out on this device?')) signOut(); };
   window.addEventListener('pageshow', show); // also refreshes after coming back from a table
 
   const account = getAccount();

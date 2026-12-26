@@ -321,3 +321,4 @@ dialog h2 { text-align: center; margin: 6px 0 14px; }
 @media (orientation: landscape) and (max-height: 1000px) { #felt { padding-bottom: 18px; } }
 @media (max-width: 600px) { #felt { padding-left: 14px; padding-right: 14px; } }
 @media (orientation: landscape) { #seats { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); } .seat .name { font-size: 17px; overflow-wrap: anywhere; } }
+.error:empty { display: none; }

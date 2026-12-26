@@ -16,13 +16,12 @@
 <main>
   <form id="create" hidden>
     <h1>Pocket Dealer</h1>
-    <p>Make your account. It is saved on this device.</p>
-    <label>Your name <input id="name" maxlength="14" autocomplete="off" required></label>
-    <div class="roles">
-      <label class="role"><input type="radio" name="role" value="player" checked><b>Player</b><span>Gets cards and chips, and bets.</span></label>
-      <label class="role"><input type="radio" name="role" value="dealer"><b>Dealer</b><span>Runs the table and gives chips. Does not play.</span></label>
-    </div>
-    <button class="primary wide">Create account</button>
+    <p>Sign in to the family table. A new name makes a new account.</p>
+    <label>House code <input id="house" maxlength="12" autocapitalize="characters" autocomplete="off" required></label>
+    <label>Your name <input id="name" maxlength="16" autocomplete="off" required></label>
+    <label>4-digit PIN <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+    <p class="error" id="signNote"></p>
+    <button class="primary wide">Sign in</button>
   </form>
 
   <section id="home" hidden>
@@ -87,12 +86,14 @@
     <label class="switch">Sound <input type="checkbox" data-pref="sound"></label>
     <label class="switch">Animations <input type="checkbox" data-pref="animations"></label>
     <label class="switch">Four-colour cards <input type="checkbox" data-pref="fourColour"></label>
-    <p class="muted">Resetting removes your name and role from this device so you can choose again. Chips held by a dealer stay under your old name.</p>
-    <button id="reset" class="danger wide">Reset account</button>
+    <p class="muted">Signing out leaves your chips in the family bank. Sign in again with your name and PIN.</p>
+    <button id="reset" class="danger wide">Sign out</button>
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
 <script src="vendor/jsQR.js?v=10"></script>
+<script src="bank-config.js?v=10"></script>
+<script src="bank.js?v=10"></script>
 <script src="common.js?v=10"></script>
 <script src="start.js?v=10"></script>
 <script src="tutorial.js?v=10"></script>
