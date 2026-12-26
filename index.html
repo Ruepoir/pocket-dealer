@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>Pocket Dealer</title>
 </head>
 <body class="player home">
@@ -35,6 +35,7 @@
     </div>
     <button id="openJoin" class="primary wide">Join lobby</button>
     <button id="openTable" class="primary wide">Open table</button>
+    <button id="openAi" class="wide">Play with AI</button>
     <button id="openHelp" class="wide" data-help>Interactive tutorial</button>
     <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
   </section>
@@ -48,6 +49,12 @@
       <button class="wide">Join</button>
     </form>
     <button id="closeJoin" class="small">Cancel</button>
+  </dialog>
+
+  <dialog id="aiDialog">
+    <h2>How many AI players?</h2>
+    <div class="row" id="aiCounts"><button data-ai="3">3</button><button data-ai="4">4</button><button data-ai="5">5</button><button data-ai="6">6</button></div>
+    <button id="closeAi" class="small">Cancel</button>
   </dialog>
 
   <dialog id="scanner">
@@ -67,9 +74,9 @@
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=4"></script>
-<script src="common.js?v=4"></script>
-<script src="start.js?v=4"></script>
-<script src="tutorial.js?v=4"></script>
+<script src="vendor/jsQR.js?v=5"></script>
+<script src="common.js?v=5"></script>
+<script src="start.js?v=5"></script>
+<script src="tutorial.js?v=5"></script>
 </body>
 </html>

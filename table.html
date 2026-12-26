@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>Pocket Dealer</title>
 </head>
 <body class="table">
@@ -27,6 +27,9 @@
     <label>Starting chips <input id="setupChips" type="number" inputmode="numeric" min="10"></label>
     <label>Small blind <input id="setupSb" type="number" inputmode="numeric" min="1"></label>
     <label>Big blind <input id="setupBb" type="number" inputmode="numeric" min="2"></label>
+  </section>
+  <section id="bots"><span class="muted">AI players</span>
+    <button class="small" data-bots="0">None</button><button class="small" data-bots="3">3</button><button class="small" data-bots="4">4</button><button class="small" data-bots="5">5</button><button class="small" data-bots="6">6</button>
   </section>
   <section id="felt">
     <div id="shoe" class="card back" aria-hidden="true"></div>
@@ -70,10 +73,11 @@
     </div>
   </form>
 </dialog>
-<script src="vendor/peerjs.min.js?v=4"></script>
-<script src="vendor/qrcode.js?v=4"></script>
-<script src="engine.js?v=4"></script>
-<script src="common.js?v=4"></script>
-<script src="table.js?v=4"></script>
+<script src="vendor/peerjs.min.js?v=5"></script>
+<script src="vendor/qrcode.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="common.js?v=5"></script>
+<script src="bot.js?v=5"></script>
+<script src="table.js?v=5"></script>
 </body>
 </html>

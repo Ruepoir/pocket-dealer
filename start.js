@@ -34,7 +34,21 @@
     show();
   };
 
-  $('openTable').onclick = () => { try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ } location.href = 'table.html'; };
+  function openTable(bots) {
+    try {
+      sessionStorage.setItem('pd-open', '1');
+      if (bots) sessionStorage.setItem('pd-bots', bots); else sessionStorage.removeItem('pd-bots');
+    } catch (e) { /* private mode */ }
+    location.href = 'table.html';
+  }
+  $('openTable').onclick = () => openTable();
+  $('openAi').onclick = () => $('aiDialog').showModal();
+  $('closeAi').onclick = () => $('aiDialog').close();
+  for (const b of document.querySelectorAll('[data-ai]')) b.onclick = () => {
+    $('aiDialog').close();
+    if (getAccount().role === 'dealer') openTable(b.dataset.ai);
+    else location.href = 'play.html?solo=' + b.dataset.ai;
+  };
   $('openJoin').onclick = () => { $('code').value = (store.get('pd-last') || {}).room || ''; $('joinDialog').showModal(); };
   $('closeJoin').onclick = () => $('joinDialog').close();
   $('codeForm').onsubmit = e => {
@@ -102,7 +116,7 @@
   $('reset').onclick = () => {
     if (!confirm('Reset your account on this device?')) return;
     // A new id too, so a table treats this as a new person. The dealer's saved table is left alone.
-    for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
+    for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
     location.replace('index.html');
   };
   window.addEventListener('pageshow', show); // also refreshes after coming back from a table

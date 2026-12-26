@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Pocket Dealer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="player.webmanifest">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>Pocket Dealer: your hand</title>
 </head>
 <body class="player">
@@ -22,12 +22,14 @@
 <div id="game" hidden>
   <header><span><strong id="me"></strong><br><span class="muted" id="dealerName"></span></span><span id="chips"></span></header>
   <div id="stacks"></div>
+  <div id="opponents" hidden></div>
   <div id="status"></div>
   <div id="board" class="cards small-cards"></div>
   <div id="pot"></div>
   <div id="hole" class="cards"></div>
   <div id="handName" class="muted"></div>
   <button id="peek">Hold to see your cards</button>
+  <button id="next" class="primary wide" hidden>Deal</button>
   <div id="actions">
     <div id="raiseBox">
       <input id="slider" type="range" aria-label="Bet size">
@@ -37,9 +39,12 @@
   </div>
   <div class="row"><button type="button" class="small" data-help>How to play</button><button id="leave" class="small">Leave table</button></div>
 </div>
-<script src="vendor/peerjs.min.js?v=4"></script>
-<script src="common.js?v=4"></script>
-<script src="play.js?v=4"></script>
-<script src="tutorial.js?v=4"></script>
+<script src="vendor/peerjs.min.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="common.js?v=5"></script>
+<script src="bot.js?v=5"></script>
+<script src="solo.js?v=5"></script>
+<script src="play.js?v=5"></script>
+<script src="tutorial.js?v=5"></script>
 </body>
 </html>

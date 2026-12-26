@@ -193,3 +193,34 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .groups .group { margin-bottom: 10px; }
 .board-parts { display: flex; gap: 14px; justify-content: center; }
 .ranks li .muted { min-height: 0; margin-bottom: 4px; }
+
+/* Computer players */
+#bots { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+#bots button { margin: 0; }
+#aiCounts button { flex: 1; font-size: 22px; }
+#opponents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 10px; }
+#opponents[hidden], #next[hidden] { display: none; }
+.opp { background: #0e4a30; border: 2px solid transparent; border-radius: 12px; padding: 6px 2px; text-align: center; font-size: 13px; min-width: 0; }
+.opp .muted { font-size: 12px; min-height: 15px; margin: 0; }
+.opp .cards { --w: 30px; min-height: 42px; justify-content: center; gap: 3px; }
+.opp.turn { border-color: #f2c14e; }
+.opp.winner { border-color: #f2c14e; background: #1b6b45; }
+.opp.folded { opacity: .5; }
+
+/* Practice screen: everything, buttons included, has to fit on one phone screen. */
+.solo #stacks, .solo #handName:empty { display: none; }
+.solo header { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 4px; }
+.solo .opp { padding: 3px 2px; font-size: 12px; }
+.solo .opp .muted { font-size: 11px; min-height: 13px; }
+.solo .opp .cards { --w: 22px; min-height: 31px; margin: 1px 0; }
+.solo .opp .card .rank { font-size: 11px; line-height: 1.1; }
+.solo .opp .card .suit { font-size: 10px; line-height: 1.1; }
+.solo #status { margin: 4px 0; font-size: 17px; min-height: 0; }
+.solo #board { --w: 40px; margin: 2px 0; }
+.solo #pot { margin: 2px 0; min-height: 20px; font-size: 15px; }
+.solo #hole { --w: 70px; margin: 2px 0; }
+.solo #handName { min-height: 0; margin: 0; }
+.solo #peek { margin-top: 4px; margin-bottom: 4px; padding-top: 9px; padding-bottom: 9px; }
+.solo #actions { margin: 0; }
+.solo #actions button, .solo #next { padding-top: 9px; padding-bottom: 9px; margin-top: 3px; margin-bottom: 3px; }
+.solo #game > .row:last-of-type { margin: 4px 0; }

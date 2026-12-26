@@ -14,7 +14,7 @@
   let game = saved.game || Poker.createGame();
   const conns = new Map(); // player id -> open connection
   const seen = new Map(); // player id -> time last heard from
-  const here = id => conns.has(id) && conns.get(id).open && Date.now() - seen.get(id) < 10000;
+  const here = id => Bot.isBot(id) || conns.has(id) && conns.get(id).open && Date.now() - seen.get(id) < 10000;
   let shown = '';
   let peer, selected = null;
 
@@ -24,7 +24,18 @@
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
     if (conn && conn.open && p) conn.send({ type: 'state', dealer, view: Poker.view(game, p.seat) });
   }
-  function update() { save(); render(); conns.forEach((c, id) => send(id)); }
+  let botTimer = null;
+  function update() { save(); render(); conns.forEach((c, id) => send(id)); runBots(); }
+  function runBots() {
+    clearTimeout(botTimer);
+    if (Bot.botToAct(game)) botTimer = setTimeout(() => { Bot.playTurn(game); update(); }, 1100);
+  }
+  /* Sets how many computer players sit at the table. During a hand, a leaving one folds first. */
+  function setBots(want) {
+    const bots = () => game.players.filter(p => Bot.isBot(p.id) && !p.leaving);
+    while (bots().length > want) Poker.removePlayer(game, bots().pop().seat);
+    try { while (bots().length < want) Bot.addBot(game); } catch (e) { $('status').textContent = e.message; } // table full
+  }
 
   function onConnection(conn) {
     let id = null;
@@ -105,6 +116,8 @@
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
     $('join').classList.toggle('compact', v.handNo > 0);
     $('setup').hidden = v.handNo > 0;
+    const botCount = game.players.filter(p => Bot.isBot(p.id) && !p.leaving).length;
+    for (const b of document.querySelectorAll('[data-bots]')) b.classList.toggle('primary', Number(b.dataset.bots) === botCount);
     for (const [field, k] of [['setupChips', 'startChips'], ['setupSb', 'sb'], ['setupBb', 'bb']])
       if (document.activeElement !== $(field)) $(field).value = game.settings[k];
     shown = presence();
@@ -207,11 +220,16 @@
     $('scores').showModal();
   };
 
-  $('deal').onclick = () => { try { Poker.startHand(game); } catch (e) { $('message').textContent = e.message; return; } update(); };
+  for (const b of document.querySelectorAll('[data-bots]')) b.onclick = () => { setBots(Number(b.dataset.bots)); update(); };
+  $('deal').onclick = () => { try { Bot.rebuy(game); Poker.startHand(game); } catch (e) { $('message').textContent = e.message; return; } update(); };
 
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
   setInterval(() => { if (presence() !== shown) render(); }, 2000);
 
+  try { // chosen on the home screen with Play with AI
+    const want = Number(sessionStorage.getItem('pd-bots'));
+    if (want) { sessionStorage.removeItem('pd-bots'); setBots(want); }
+  } catch (e) { /* private mode */ }
   save(); // keeps the same table code next time, even if nobody has joined yet
-  showJoin(); render(); connect(); keepAwake();
+  showJoin(); render(); connect(); keepAwake(); runBots();
 })();

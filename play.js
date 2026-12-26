@@ -6,8 +6,10 @@
   applyPrefs();
   let id = store.get('pd-id');
   if (!id) { id = randomCode(16); store.set('pd-id', id); }
+  const count = Number(new URLSearchParams(location.search).get('solo'));
+  const solo = count >= 3 && count <= 6 ? count : 0; // practising against computer players
   const name = account.name, room = query || (store.get('pd-last') || {}).room;
-  if (!room) return location.replace('index.html');
+  if (!room && !solo) return location.replace('index.html');
   let peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0, before = null, leaving = false;
 
   function join() {
@@ -62,8 +64,10 @@
     view = msg.view;
     $('dealerName').textContent = msg.dealer ? 'Dealer: ' + msg.dealer : '';
     const mine = view.players.find(p => p.seat === view.you.seat);
-    store.set('pd-chips', { chips: mine.chips, dealer: msg.dealer });
-    store.set('pd-last', { room });
+    if (!solo) { // practice chips are kept apart from the dealer's
+      store.set('pd-chips', { chips: mine.chips, dealer: msg.dealer });
+      store.set('pd-last', { room });
+    } else $('dealerName').textContent = 'Practice against AI';
     $('waiting').hidden = true; $('game').hidden = false;
     render();
     if (!wasMine && view.you.options && navigator.vibrate) navigator.vibrate(200);
@@ -105,13 +109,14 @@
     const won = view.results && view.results.some(r => r.seat === p.seat);
     status(o ? 'Your turn' : turn ? turn.name + "'s turn"
       : view.results ? view.results.map(r => (r.seat === p.seat ? 'You win ' : r.name + ' wins ') + r.amount + (r.hand ? ' (' + r.hand.toLowerCase() + ')' : '')).join(' · ')
-      : 'Waiting for the deal');
+      : solo ? 'Tap Deal to start' : 'Waiting for the deal');
     if (p.folded && turn) status('You folded · ' + turn.name + "'s turn");
     document.body.classList.toggle('my-turn', !!o);
     document.body.classList.toggle('won', !!won);
     if (won && old.phase !== 'showdown') sound('win', 200);
     renderCards(dealt && view.you.cards.length ? 'deal-in' : null);
     if (dealt && view.you.cards.length) { sound('card'); sound('card', 260); }
+    if (solo) renderOpponents();
     $('actions').hidden = !o;
     if (!o) return;
     if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); }
@@ -121,6 +126,23 @@
     s.min = o.minTo; s.max = o.maxTo; s.step = 1; s.value = o.minTo;
     label();
   }
+  function renderOpponents() {
+    const playing = !!turnOn();
+    $('opponents').replaceChildren(...view.players.filter(p => p.seat !== view.you.seat).map(p => {
+      const won = view.results && view.results.some(r => r.seat === p.seat);
+      const row = el('div', 'opp' + (won ? ' winner' : '') + (p.seat === view.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : ''));
+      const name = el('div', 'name', p.name);
+      if (p.seat === view.dealerSeat) name.append(el('span', 'button-chip', 'D'));
+      const cards = el('div', 'cards small-cards');
+      if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
+      else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
+      row.append(name, el('div', 'muted', p.chips + ' chips'), cards, el('div', 'muted', [p.last, p.bet || ''].join(' ').trim()));
+      return row;
+    }));
+    $('next').hidden = playing;
+    $('next').textContent = view.handNo ? 'Deal next hand' : 'Deal';
+  }
+  const turnOn = () => view.turnSeat !== null;
   function label() {
     const o = view.you.options, n = Number($('slider').value);
     $('raise').textContent = n >= o.maxTo ? 'All in ' + n : (view.currentBet ? 'Raise to ' : 'Bet ') + n;
@@ -134,7 +156,7 @@
   }
   // Notices a table that has silently gone, and tells the table this player is still here.
   setInterval(() => {
-    if (!view || !conn || !conn.open) return;
+    if (solo || !view || !conn || !conn.open) return;
     if (Date.now() - heard > 12000) { heard = Date.now(); join(); }
     else conn.send({ type: 'ping' });
   }, 3000);
@@ -157,11 +179,19 @@
 
   $('leave').onclick = () => {
     if (!confirm('Leave the table?')) return;
+    if (solo) return home();
     leaving = true;
     store.set('pd-last', { room: '' });
     if (conn && conn.open) conn.send({ type: 'leave' });
     setTimeout(home, 1500); // in case the table never answers
   };
   $('cancel').onclick = () => { store.set('pd-last', { room: '' }); if (conn && conn.open) conn.send({ type: 'leave' }); setTimeout(home, 150); };
-  keepAwake(); join();
+  keepAwake();
+  if (!solo) return join();
+  document.body.classList.add('solo');
+  $('opponents').hidden = false;
+  $('next').onclick = () => conn.send({ type: 'deal' });
+  const table = createSolo(solo, name, receive);
+  conn = { open: true, send: table.send };
+  table.start();
 })();

@@ -12,10 +12,15 @@ Chips are kept by the dealer against each name. The dealer does not play; tap a 
 or remove them. Players have an interactive tutorial on their home screen. Everyone needs internet, and the
 iPad screen must stay on.
 
+## Playing with AI
+Tap **Play with AI** on the home screen and pick 3 to 6 computer players. On a player's device this is a solo practice
+game with its own chips. On the dealer's iPad it seats them at the table, where people can still join (8 seats in all);
+the AI players row changes the number. Bots only see their own cards and the board.
+
 ## How it works
 Static files only. The iPad runs the game (`engine.js`) and phones connect to it with WebRTC via PeerJS;
 the public PeerJS server only introduces the devices. Each phone is sent only its own cards.
 It needs to be served over https. Some guest or school Wi-Fi blocks device-to-device connections.
 
 ## Test
-    node --test test/engine.test.js
+    node --test test/*.test.js
