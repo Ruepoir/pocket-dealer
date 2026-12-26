@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=15">
+<link rel="apple-touch-icon" href="icon.png?v=16">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -41,15 +41,16 @@
   </section>
 
   <dialog id="gameDialog">
+    <button type="button" id="closeGame" class="x" aria-label="Close">×</button>
     <h2 id="gameName">Poker</h2>
     <button id="openJoin" class="primary wide">Join lobby</button>
     <button id="openTable" class="primary wide">New lobby</button>
     <button id="resume" class="wide" hidden>Resume last lobby</button>
     <button id="openAi" class="wide">Play against AI</button>
-    <button id="closeGame" class="small">Cancel</button>
   </dialog>
 
   <dialog id="boardDialog">
+    <button type="button" id="closeBoard" class="x" aria-label="Close">×</button>
     <h2 id="boardName">Leaderboard</h2>
     <table><tbody id="boardRows"></tbody></table>
     <div id="manage" hidden>
@@ -65,32 +66,35 @@
       <button type="button" id="suspend" class="wide">Suspend</button>
     </div>
     <p class="muted" id="pinNote"></p>
-    <button id="closeBoard" class="small">Done</button>
   </dialog>
 
   <dialog id="shopDialog">
     <div class="shop-top">
+      <button type="button" id="closeShop" class="x" aria-label="Close">×</button>
       <div class="shop-head"><h2>The Vault</h2><p id="shopChips"></p></div>
       <div class="shop-tabs" role="tablist">
         <button type="button" role="tab" data-tab="chips" aria-selected="true">Chip sets</button>
         <button type="button" role="tab" data-tab="fleet" aria-selected="false">Fleets</button>
         <button type="button" role="tab" data-tab="plate" aria-selected="false">Nameplates</button>
+        <button type="button" role="tab" data-tab="horse" aria-selected="false">Horses</button>
+        <button type="button" role="tab" data-tab="ball" aria-selected="false">Balls</button>
+        <button type="button" role="tab" data-tab="chess" aria-selected="false">Chess</button>
       </div>
     </div>
     <p class="muted" id="shopNote" role="status"></p>
     <div id="shopItems"></div>
-    <button id="closeShop" class="small">Done</button>
   </dialog>
 
   <dialog id="historyDialog">
+    <button type="button" id="closeHistory" class="x" aria-label="Close">×</button>
     <h2>History</h2>
     <p class="muted">Your hands, and everyone’s top ups and penalties.</p>
     <table><tbody id="historyRows"></tbody></table>
     <p class="muted" id="historyNote"></p>
-    <button id="closeHistory" class="small">Done</button>
   </dialog>
 
   <dialog id="joinDialog">
+    <button type="button" id="closeJoin" class="x" aria-label="Close">×</button>
     <h2>Join lobby</h2>
     <button id="scan" class="primary wide">Scan QR code</button>
     <p class="muted">or type the code on the dealer’s screen</p>
@@ -98,10 +102,10 @@
       <label>Table code <input id="code" maxlength="6" autocapitalize="characters" autocomplete="off" required></label>
       <button class="wide">Join</button>
     </form>
-    <button id="closeJoin" class="small">Cancel</button>
   </dialog>
 
   <dialog id="setupDialog">
+    <button type="button" id="closeSetup" class="x" aria-label="Close">×</button>
     <h2>Set up the table</h2>
     <form id="setupForm">
       <div class="pair"><label>Small blind <input name="sb" type="number" inputmode="numeric" min="1" required></label>
@@ -114,23 +118,23 @@
       <p class="muted">Players bring their chips from the family bank. With AI players it is solo play: blinds 5/10, bets up to 50, and winnings count towards each player’s daily limit.</p>
       <button class="primary wide">Create lobby</button>
     </form>
-    <button id="closeSetup" class="small">Cancel</button>
   </dialog>
 
   <dialog id="aiDialog">
+    <button type="button" id="closeAi" class="x" aria-label="Close">×</button>
     <h2>How many AI players?</h2>
     <div class="row" id="aiCounts"><button data-ai="3">3</button><button data-ai="4">4</button><button data-ai="5">5</button><button data-ai="6">6</button></div>
-    <button id="closeAi" class="small">Cancel</button>
   </dialog>
 
   <dialog id="scanner">
+    <button type="button" id="closeScan" class="x" aria-label="Close">×</button>
     <h2>Point at the QR code</h2>
     <video id="video" playsinline muted></video>
     <p class="muted" id="scanNote"></p>
-    <button id="closeScan" class="small">Cancel</button>
   </dialog>
 
   <dialog id="prefs">
+    <button type="button" id="closePrefs" class="x" aria-label="Close">×</button>
     <h2>Settings</h2>
     <label class="switch">Sound <input type="checkbox" data-pref="sound"></label>
     <label class="switch">Animations <input type="checkbox" data-pref="animations"></label>
@@ -139,16 +143,16 @@
       <label class="switch">Table colour <select id="feltPick"></select></label></div>
     <p class="muted">Signing out leaves your chips in the family bank. Sign in again with your name and PIN.</p>
     <button id="reset" class="danger wide">Sign out</button>
-    <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=15"></script>
-<script src="bank-config.js?v=15"></script>
-<script src="bank.js?v=15"></script>
-<script src="common.js?v=15"></script>
-<script src="art.js?v=15"></script>
-<script src="games.js?v=15"></script>
-<script src="start.js?v=15"></script>
-<script src="tutorial.js?v=15"></script>
+<script src="vendor/jsQR.js?v=16"></script>
+<script src="bank-config.js?v=16"></script>
+<script src="bank.js?v=16"></script>
+<script src="common.js?v=16"></script>
+<script src="art.js?v=16"></script>
+<script src="skins.js?v=16"></script>
+<script src="games.js?v=16"></script>
+<script src="start.js?v=16"></script>
+<script src="tutorial.js?v=16"></script>
 </body>
 </html>

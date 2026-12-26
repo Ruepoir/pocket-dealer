@@ -38,7 +38,11 @@ test('the shop sells each thing once, only for chips held, and remembers what is
   const f = await family(), shop = () => f.db.rpc('shop', { p_token: f.asha }),
     buy = item => f.db.rpc('buy', { p_token: f.asha, p_item: item }), equip = (item, on) => f.db.rpc('equip', { p_token: f.asha, p_item: item, p_on: on });
   const items = (await shop()).items;
-  assert.equal(items.length, 18);
+  assert.equal(items.length, 72);
+  const counts = {};
+  for (const i of items) counts[i.kind + ' ' + i.rarity] = (counts[i.kind + ' ' + i.rarity] || 0) + 1;
+  assert.deepEqual([...new Set(items.map(i => i.kind))].sort(), ['ball', 'chess', 'chips', 'fleet', 'horse', 'plate']);
+  assert.ok(Object.keys(counts).length === 36 && Object.values(counts).every(n => n === 2), 'two of each kind at each rarity');
   assert.deepEqual([...new Set(items.map(i => i.rarity))], ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic']);
   assert.ok(items.reduce((n, i) => n + i.price, 0) > 200000);
   assert.equal((await buy('plate-mythic')).error, 'short');
@@ -50,6 +54,7 @@ test('the shop sells each thing once, only for chips held, and remembers what is
   const table = (await f.db.rpc('open_table', { p_token: f.dealer, p_table: null })).table;
   const seat = await f.db.rpc('sit', { p_token: f.dealer, p_table: table, p_ticket: (await f.db.rpc('ticket', { p_token: f.asha })).ticket });
   assert.equal(seat.plate, 'plate-common');
+  assert.deepEqual(seat.wearing, { plate: 'plate-common' }, 'the table is told what a player has on');
   await equip('plate-common', false);
   assert.equal((await f.daily()).wearing.plate, undefined);
 });

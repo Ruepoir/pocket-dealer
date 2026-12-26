@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=15">
+<link rel="apple-touch-icon" href="icon.png?v=16">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <title>Emerald Table</title>
 </head>
 <body class="table">
@@ -41,6 +41,7 @@
 </main>
 <dialog id="settings">
   <form method="dialog">
+    <button type="button" class="x" data-x aria-label="Close">×</button>
     <h2>Table settings</h2>
     <label>Small blind <input id="sb" type="number" inputmode="numeric" min="1"></label>
     <label>Big blind <input id="bb" type="number" inputmode="numeric" min="2"></label>
@@ -49,18 +50,19 @@
     <label class="switch">Allow hints <input id="hints" type="checkbox"></label>
     <label class="switch">Show pot chips <input id="showChips" type="checkbox"></label>
     <p class="muted">Blinds change from the next hand.</p>
-    <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button></div>
+    <div class="row"><button value="save" class="primary">Save</button></div>
   </form>
 </dialog>
 <dialog id="scores">
   <form method="dialog">
+    <button type="button" class="x" data-x aria-label="Close">×</button>
     <h2>Scores</h2>
     <table><thead><tr><th>Name</th><th>Chips</th><th>Up/down</th><th>Won</th></tr></thead><tbody id="scoreRows"></tbody></table>
-    <button class="primary">Close</button>
-  </form>
+      </form>
 </dialog>
 <dialog id="seatDialog">
   <form method="dialog">
+    <button type="button" class="x" data-x aria-label="Close">×</button>
     <h2 id="seatName"></h2>
     <label>Chips <input id="giveAmount" type="number" inputmode="numeric" min="1" max="1000000"></label>
     <div class="row"><button value="chips" class="primary">Top up</button><button value="fine" class="danger">Penalise</button></div>
@@ -70,17 +72,18 @@
     <div class="row"><button value="button">Dealer button next</button><button value="fold" id="foldFor">Fold for them</button></div>
     <div id="noteRow"><label>Message to their phone <input id="noteText" maxlength="80" autocomplete="off"></label><button value="note" class="wide">Send message</button></div>
     <div class="row" id="rigRow"><button value="rig" id="rigBtn">Good cards next hand</button></div>
-    <div class="row"><button value="remove" class="danger">Remove player</button><button value="cancel">Close</button></div>
+    <div class="row"><button value="remove" class="danger">Remove player</button></div>
   </form>
 </dialog>
-<script src="vendor/peerjs.min.js?v=15"></script>
-<script src="vendor/qrcode.js?v=15"></script>
-<script src="engine.js?v=15"></script>
-<script src="bank-config.js?v=15"></script>
-<script src="bank.js?v=15"></script>
-<script src="common.js?v=15"></script>
-<script src="art.js?v=15"></script>
-<script src="bot.js?v=15"></script>
-<script src="table.js?v=15"></script>
+<script src="vendor/peerjs.min.js?v=16"></script>
+<script src="vendor/qrcode.js?v=16"></script>
+<script src="engine.js?v=16"></script>
+<script src="bank-config.js?v=16"></script>
+<script src="bank.js?v=16"></script>
+<script src="common.js?v=16"></script>
+<script src="art.js?v=16"></script>
+<script src="skins.js?v=16"></script>
+<script src="bot.js?v=16"></script>
+<script src="table.js?v=16"></script>
 </body>
 </html>

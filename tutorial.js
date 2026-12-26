@@ -309,7 +309,8 @@
 
   const dialog = el('dialog', 'tutorial');
   const title = el('h2'), picture = el('div'), words = el('ul'), count = el('span', 'muted');
-  const back = el('button', '', 'Back'), next = el('button', 'primary', 'Next'), close = el('button', 'small', 'Close');
+  const back = el('button', '', 'Back'), next = el('button', 'primary', 'Next'), close = el('button', 'x', '×');
+  close.type = 'button'; close.setAttribute('aria-label', 'Close');
   const top = el('header'), nav = el('div', 'row');
   top.append(count, close); nav.append(back, next);
   dialog.append(top, title, picture, words, nav);

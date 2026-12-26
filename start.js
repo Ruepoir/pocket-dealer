@@ -231,6 +231,9 @@
         swatch.append(chipEl(5), chipEl(100), chipEl(25));
         art.append(swatch);
       } else if (i.kind === 'fleet') art.append(Art.node('swatch sea-swatch ' + i.id, Art.ship(i.id, 3)));
+      else if (i.kind === 'horse') art.append(Art.node('swatch turf-swatch', Art.horse(0, i.id)));
+      else if (i.kind === 'ball') art.append(Art.node('swatch ball-swatch', Art.ball(i.id)));
+      else if (i.kind === 'chess') art.append(Art.node('swatch board-swatch', Art.piece(i.id, 'n', true) + Art.piece(i.id, 'k', false) + Art.piece(i.id, 'q', true) + Art.piece(i.id, 'p', false)));
       else art.append(el('div', 'plate ' + i.id, getAccount().name));
       const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy for ' + i.price);
       act.type = 'button';

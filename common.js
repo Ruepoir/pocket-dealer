@@ -62,8 +62,8 @@ function applyPrefs() {
   const p = getPrefs();
   for (const l of LOOKS) document.body.classList.toggle(l.kind + '-' + l.id, p[l.kind] === l.id);
   const on = store.get('pd-wearing') || {};
-  for (const c of [...document.body.classList]) if (/^(chips|fleet|plate)-/.test(c)) document.body.classList.remove(c);
-  for (const id of Object.values(on)) if (/^(chips|fleet)-[a-z]+$/.test(id)) document.body.classList.add(id);
+  for (const c of [...document.body.classList]) if (/^(chips|fleet|plate|horse|ball|chess)-/.test(c)) document.body.classList.remove(c);
+  for (const id of Object.values(on)) if (/^(chips|fleet)-[a-z0-9]+$/.test(id)) document.body.classList.add(id);
   document.body.classList.toggle('four', p.fourColour);
   document.body.classList.toggle('still', !motion());
 }
@@ -141,3 +141,9 @@ function enter(node, cls, delay = 0) {
   node.style.animationDelay = delay + 'ms';
   return node;
 }
+
+/* The cross at the top of a pop-up. */
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const x = e.target.closest && e.target.closest('[data-x]');
+  if (x) x.closest('dialog').close('cancel');
+});

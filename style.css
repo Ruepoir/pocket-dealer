@@ -536,3 +536,84 @@ body.felt-aurora { background: radial-gradient(60% 45% at 15% 12%, #2bd9a255, #0
 .stage-art .plate-mythic { max-width: calc(100% - 44px); padding-left: 6px; padding-right: 6px; }
 .stage-art .plate-rare { padding-left: 16px; padding-right: 16px; }
 .stage-art .plate-uncommon { padding-left: 17px; padding-right: 17px; }
+
+/* ---- Second wave of chip sets ---- */
+.chips-common2 .chip, .swatch.chips-common2 .chip { border-radius:0;clip-path:polygon(50.0% 0.0%,57.6% 6.7%,67.1% 3.0%,72.0% 11.9%,82.1% 11.7%,83.7% 21.7%,93.3% 25.0%,91.3% 35.0%,99.2% 41.3%,94.0% 50.0%,99.2% 58.7%,91.3% 65.0%,93.3% 75.0%,83.7% 78.3%,82.1% 88.3%,72.0% 88.1%,67.1% 97.0%,57.6% 93.3%,50.0% 100.0%,42.4% 93.3%,32.9% 97.0%,28.0% 88.1%,17.9% 88.3%,16.3% 78.3%,6.7% 75.0%,8.7% 65.0%,0.8% 58.7%,6.0% 50.0%,0.8% 41.3%,8.7% 35.0%,6.7% 25.0%,16.3% 21.7%,17.9% 11.7%,28.0% 11.9%,32.9% 3.0%,42.4% 6.7%); background: radial-gradient(circle, #f6f3ea 0 36%, #9aa0a6 38% 42%, var(--chip) 44% 58%, #d7dade 60% 66%, #8b9097 68%); color: #222; filter: none; box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-common2 .pile .chip, .swatch.chips-common2 .pile .chip { border-radius:0;clip-path:polygon(50.0% 0.0%,57.6% 6.7%,67.1% 3.0%,72.0% 11.9%,82.1% 11.7%,83.7% 21.7%,93.3% 25.0%,91.3% 35.0%,99.2% 41.3%,94.0% 50.0%,99.2% 58.7%,91.3% 65.0%,93.3% 75.0%,83.7% 78.3%,82.1% 88.3%,72.0% 88.1%,67.1% 97.0%,57.6% 93.3%,50.0% 100.0%,42.4% 93.3%,32.9% 97.0%,28.0% 88.1%,17.9% 88.3%,16.3% 78.3%,6.7% 75.0%,8.7% 65.0%,0.8% 58.7%,6.0% 50.0%,0.8% 41.3%,8.7% 35.0%,6.7% 25.0%,16.3% 21.7%,17.9% 11.7%,28.0% 11.9%,32.9% 3.0%,42.4% 6.7%); background: radial-gradient(circle, #f6f3ea 0 36%, #9aa0a6 38% 42%, var(--chip) 44% 58%, #d7dade 60% 66%, #8b9097 68%); filter: none; box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-common2 .pile .chip:last-child span, .swatch.chips-common2 .pile .chip:last-child span { color: #222; text-shadow: none; }
+.chips-uncommon2 .chip, .swatch.chips-uncommon2 .chip { border-radius:50%;clip-path:none; background: radial-gradient(circle at 36% 24%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 64% 24%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 36% 78%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 64% 78%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle, var(--chip) 0 52%, #0005 54% 58%, #fff7 60%, var(--chip) 62%); color: #fff; filter: saturate(.75) brightness(1.15); box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-uncommon2 .pile .chip, .swatch.chips-uncommon2 .pile .chip { border-radius:50%;clip-path:none; background: radial-gradient(circle at 36% 24%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 64% 24%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 36% 78%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle at 64% 78%, #2229 0 6%, #fff8 7% 9%, transparent 10%), radial-gradient(circle, var(--chip) 0 52%, #0005 54% 58%, #fff7 60%, var(--chip) 62%); filter: saturate(.75) brightness(1.15); box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-uncommon2 .pile .chip:last-child span, .swatch.chips-uncommon2 .pile .chip:last-child span { color: #fff; text-shadow: none; }
+.chips-rare2 .chip, .swatch.chips-rare2 .chip { border-radius:50%;clip-path:none; background: radial-gradient(circle, var(--chip) 0 36%, #ffd23f 37% 40%, transparent 41%), conic-gradient(from 20deg, transparent 0 20deg, #fff5 45deg, transparent 70deg 200deg, #fff4 225deg, transparent 250deg), repeating-radial-gradient(circle, #0b0b0d 0 1.5px, #2b2b31 1.5px 3px); color: #fff; filter: none; box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-rare2 .pile .chip, .swatch.chips-rare2 .pile .chip { border-radius:50%;clip-path:none; background: radial-gradient(circle, var(--chip) 0 36%, #ffd23f 37% 40%, transparent 41%), conic-gradient(from 20deg, transparent 0 20deg, #fff5 45deg, transparent 70deg 200deg, #fff4 225deg, transparent 250deg), repeating-radial-gradient(circle, #0b0b0d 0 1.5px, #2b2b31 1.5px 3px); filter: none; box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-rare2 .pile .chip:last-child span, .swatch.chips-rare2 .pile .chip:last-child span { color: #fff; text-shadow: none; }
+.chips-epic2 .chip, .swatch.chips-epic2 .chip { border-radius:0;clip-path:polygon(50.0% 10.0%,53.8% 0.1%,65.5% 2.4%,65.2% 13.0%,73.5% 17.6%,82.4% 11.9%,90.5% 20.6%,84.0% 29.0%,88.0% 37.6%,98.6% 38.2%,100.0% 50.0%,89.9% 53.0%,88.0% 62.4%,96.3% 69.0%,90.5% 79.4%,80.5% 75.9%,73.5% 82.4%,76.3% 92.5%,65.5% 97.6%,59.5% 88.9%,50.0% 90.0%,46.2% 99.9%,34.5% 97.6%,34.8% 87.0%,26.5% 82.4%,17.6% 88.1%,9.5% 79.4%,16.0% 71.0%,12.0% 62.4%,1.4% 61.8%,0.0% 50.0%,10.1% 47.0%,12.0% 37.6%,3.7% 31.0%,9.5% 20.6%,19.5% 24.1%,26.5% 17.6%,23.7% 7.5%,34.5% 2.4%,40.5% 11.1%); background: radial-gradient(circle, var(--chip) 0 34%, #2b2f36 35% 40%, transparent 41%), conic-gradient(#e9edf2, #6d7580, #f4f6f8, #4e5560, #cfd5dc, #6d7580, #e9edf2); color: #fff; filter: drop-shadow(0 2px 2px #000a); box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-epic2 .pile .chip, .swatch.chips-epic2 .pile .chip { border-radius:0;clip-path:polygon(50.0% 10.0%,53.8% 0.1%,65.5% 2.4%,65.2% 13.0%,73.5% 17.6%,82.4% 11.9%,90.5% 20.6%,84.0% 29.0%,88.0% 37.6%,98.6% 38.2%,100.0% 50.0%,89.9% 53.0%,88.0% 62.4%,96.3% 69.0%,90.5% 79.4%,80.5% 75.9%,73.5% 82.4%,76.3% 92.5%,65.5% 97.6%,59.5% 88.9%,50.0% 90.0%,46.2% 99.9%,34.5% 97.6%,34.8% 87.0%,26.5% 82.4%,17.6% 88.1%,9.5% 79.4%,16.0% 71.0%,12.0% 62.4%,1.4% 61.8%,0.0% 50.0%,10.1% 47.0%,12.0% 37.6%,3.7% 31.0%,9.5% 20.6%,19.5% 24.1%,26.5% 17.6%,23.7% 7.5%,34.5% 2.4%,40.5% 11.1%); background: radial-gradient(circle, var(--chip) 0 34%, #2b2f36 35% 40%, transparent 41%), conic-gradient(#e9edf2, #6d7580, #f4f6f8, #4e5560, #cfd5dc, #6d7580, #e9edf2); filter: drop-shadow(0 2px 2px #000a); box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-epic2 .pile .chip:last-child span, .swatch.chips-epic2 .pile .chip:last-child span { color: #fff; text-shadow: none; }
+.chips-legendary2 .chip, .swatch.chips-legendary2 .chip { border-radius:46% 54% 50% 50% / 52% 46% 54% 48%;clip-path:none; background: radial-gradient(circle, transparent 0 40%, #3f2a0a 41% 43%, transparent 44% 52%, #3f2a0a88 53% 55%, transparent 56%), radial-gradient(circle at 50% 14%, var(--chip) 0 9%, transparent 10%), radial-gradient(circle at 30% 26%, #ffe6a8, #b5812c 45%, #6d5222 75%, #4d7a62); color: #2a1a02; filter: drop-shadow(0 2px 2px #000a); box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-legendary2 .pile .chip, .swatch.chips-legendary2 .pile .chip { border-radius:46% 54% 50% 50% / 52% 46% 54% 48%;clip-path:none; background: radial-gradient(circle, transparent 0 40%, #3f2a0a 41% 43%, transparent 44% 52%, #3f2a0a88 53% 55%, transparent 56%), radial-gradient(circle at 50% 14%, var(--chip) 0 9%, transparent 10%), radial-gradient(circle at 30% 26%, #ffe6a8, #b5812c 45%, #6d5222 75%, #4d7a62); filter: drop-shadow(0 2px 2px #000a); box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-legendary2 .pile .chip:last-child span, .swatch.chips-legendary2 .pile .chip:last-child span { color: #2a1a02; text-shadow: none; }
+.chips-mythic2 .chip, .swatch.chips-mythic2 .chip { border-radius:38% 62% 45% 55% / 55% 42% 58% 45%;clip-path:none; background: radial-gradient(circle, #1a2024 0 34%, var(--chip) 36% 40%, #7dffb0 42% 45%, transparent 47%), repeating-conic-gradient(from 8deg, #7dffb0 0 4deg, transparent 4deg 45deg), radial-gradient(circle, #434b52, #12161a); color: #baffd8; filter: drop-shadow(0 0 6px #4dffa0aa); box-shadow: inset 0 0 0 1px #0005; text-shadow: none; }
+.chips-mythic2 .pile .chip, .swatch.chips-mythic2 .pile .chip { border-radius:38% 62% 45% 55% / 55% 42% 58% 45%;clip-path:none; background: radial-gradient(circle, #1a2024 0 34%, var(--chip) 36% 40%, #7dffb0 42% 45%, transparent 47%), repeating-conic-gradient(from 8deg, #7dffb0 0 4deg, transparent 4deg 45deg), radial-gradient(circle, #434b52, #12161a); filter: drop-shadow(0 0 6px #4dffa0aa); box-shadow: 0 4px 0 var(--chip), 0 5px 0 1px #0008; }
+.chips-mythic2 .pile .chip:last-child span, .swatch.chips-mythic2 .pile .chip:last-child span { color: #baffd8; text-shadow: none; }
+
+/* ---- Second wave of fleets: each has its own water ---- */
+.fleet-common2 { --water: #4d8fb5; --water-deep: #1d4a6b; } .fleet-uncommon2 { --water: #39b7d6; --water-deep: #0f6b8c; }
+.fleet-rare2 { --water: #44667a; --water-deep: #152a36; } .fleet-epic2 { --water: #2f7fa6; --water-deep: #052a44; }
+.fleet-legendary2 { --water: #1a1f4d; --water-deep: #03040f; } .fleet-mythic2 { --water: #0f5a50; --water-deep: #021a18; }
+
+/* ---- Second wave of nameplates ---- */
+.plate-common2 { font-family: "Bradley Hand", "Comic Sans MS", cursive; color: #1d3a8a; border: 0; border-radius: 2px; padding-left: 22px; background: linear-gradient(90deg, transparent 14px, #e2556a 14px 16px, transparent 16px), repeating-linear-gradient(#fdfbf0 0 6px, #a9c6e8 6px 7px); }
+.plate-uncommon2 { color: #7a0c1c; border: 3px solid #fff; border-radius: 999px; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; background: repeating-linear-gradient(45deg, #e23b4e 0 9px, #fff 9px 18px); }
+.plate-rare2 { font-family: "Menlo", "Courier New", monospace; color: #b7ffd6; border: 2px solid #d9a022; border-radius: 3px; text-shadow: 0 0 4px #000; background: radial-gradient(circle, #ffd76a 0 2px, #0000 3px) 6px -3px / 18px 6px repeat-x, radial-gradient(circle, #ffd76a 0 2px, #0000 3px) 0 calc(100% + 3px) / 18px 6px repeat-x, linear-gradient(90deg, #0000 9px, #3fd68a33 9px 10px, #0000 10px) 0 0 / 22px 14px, #0c4a2e; }
+.plate-epic2 { color: #083a5c; border: 2px solid #e8fbff; border-radius: 4px 14px; text-shadow: 0 0 4px #fff; box-shadow: 0 0 12px #8fe4ff; background: linear-gradient(115deg, #0000 40%, #ffffffcc 48%, #0000 56%), linear-gradient(#e8fbff, #8fd4f2 55%, #5aa9d6); }
+.plate-legendary2 { font-family: var(--display); color: #4a2408; border: 0; border-radius: 2px; margin: 0 14px; max-width: calc(100% - 28px); background: linear-gradient(#f9e9c0, #e8cd8d); box-shadow: -12px 0 0 0 #c89a52, -14px 0 0 0 #7a4f1c, 12px 0 0 0 #c89a52, 14px 0 0 0 #7a4f1c, 0 3px 6px #0008; }
+.plate-mythic2 { color: #fff; border: 2px solid #b9a5ff; border-radius: 10px; text-shadow: 0 0 6px #000, 0 0 3px #000; box-shadow: 0 0 16px #7a5cff, inset 0 0 14px #000; background: radial-gradient(circle at 18% 30%, #fff 0 1px, #0000 2px), radial-gradient(circle at 70% 70%, #fff 0 1px, #0000 2px), radial-gradient(circle at 44% 80%, #bff 0 1px, #0000 2px), radial-gradient(circle at 88% 24%, #fff 0 1.5px, #0000 2.5px), radial-gradient(ellipse at 30% 60%, #ff4fd8aa, #0000 60%), radial-gradient(ellipse at 75% 35%, #38d6ffaa, #0000 60%), #150c38; }
+.stage-art .plate-common2 { padding-left: 20px; }
+.stage-art .plate-legendary2 { max-width: calc(100% - 28px); }
+
+/* ---- Shop: six tabs and the new previews ---- */
+.shop-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.shop-tabs button { margin: 0; }
+.swatch.turf-swatch, .swatch.ball-swatch, .swatch.board-swatch { align-self: stretch; flex: 1; margin: -8px; }
+.swatch.turf-swatch { background: linear-gradient(#8fd0ee 0 52%, #2f8a4b 52% 66%, #a06d38 66%); }
+.swatch.turf-swatch svg { width: 90%; max-height: 108px; overflow: visible; }
+.swatch.ball-swatch { background: radial-gradient(circle, #1f7a58, #06291c); }
+.swatch.ball-swatch svg { width: 82px; height: 82px; overflow: visible; filter: drop-shadow(0 6px 4px #0009); }
+.swatch.board-swatch { display: grid; grid-template-columns: repeat(2, 58px); grid-auto-rows: 58px; justify-content: center; align-content: center; background: #15100c; }
+.board-swatch svg { width: 58px; height: 58px; background: #eae4d6; }
+.board-swatch svg:nth-child(2), .board-swatch svg:nth-child(3) { background: #5c8f72; }
+
+/* ---- The ball on the wheel and drawn chess pieces ---- */
+.orbit { position: absolute; inset: 0; pointer-events: none; }
+.orbit svg { position: absolute; left: 45.5%; top: 11.5%; width: 9%; height: 9%; overflow: visible; filter: drop-shadow(0 2px 2px #000c); }
+.orbit.going { animation: orbit 2.7s cubic-bezier(.2,.6,.3,1) backwards; }
+.orbit.going svg { animation: settle 2.7s ease-in backwards; }
+@keyframes orbit { from { transform: rotate(1800deg); } }
+@keyframes settle { 0%, 60% { top: 3%; } 100% { top: 11.5%; } }
+.chessboard .piece { width: 100%; height: 100%; pointer-events: none; }
+.chessboard .piece svg { display: block; width: 92%; height: 92%; margin: 4%; overflow: visible; }
+.chessboard .sq { overflow: hidden; }
+
+/* ---- Pop-ups close with a cross in the corner ---- */
+dialog .x { position: sticky; top: 0; float: right; z-index: 8; width: 38px; height: 38px; min-width: 0; flex: none; margin: -8px -8px 0 0; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; color: var(--brass-hi); background: #0009; border: 1px solid #d8ad5c80; box-shadow: none; }
+dialog h2 { padding: 0 40px; }
+dialog form > .x + h2, dialog > .x + h2 { clear: none; }
+#shopDialog .shop-top .x { position: absolute; float: none; top: max(10px, env(safe-area-inset-top)); right: 12px; margin: 0; }
+#shopDialog .shop-head { padding-right: 46px; }
+#shopDialog .shop-head h2 { padding: 0; }
+.tutorial header .x { position: static; float: none; margin: 0 0 0 auto; }
+
+/* Back to the home screen: an arrow in the top corner of a game. */
+.room #leave { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 8px; flex: none; width: 40px; height: 40px; min-width: 0; margin: 0; padding: 0; opacity: 1; font-size: 0; border-radius: 50%; background: #0006; border: 1px solid #d8ad5c80; z-index: 4; }
+.room #leave::before { content: "‹"; font-size: 30px; line-height: 1; color: var(--brass-hi); }
+.room header { padding-left: 58px; }
+
+/* Switches instead of small tick boxes. */
+dialog input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 46px; height: 27px; flex: none; margin: 0; border-radius: 999px; border: 1px solid #d8ad5c66; background: #00000070 radial-gradient(circle at 13px 50%, #cfd8d3 0 9px, #0000 10px); cursor: pointer; transition: background-color .15s; }
+dialog input[type=checkbox]:checked { background: #1c8c4e radial-gradient(circle at 31px 50%, #fff6d8 0 9px, #0000 10px); }
+.game-battleships > button + button { margin-left: 8px; }
+.game-battleships > button.small { margin-top: 8px; }
+#shopDialog .shop-head h2 { white-space: nowrap; font-size: 25px; margin: 0; }
+#shopDialog #shopChips { font-size: 13px; text-align: right; }
+.game-roulette { overflow-x: clip; }

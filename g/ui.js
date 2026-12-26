@@ -77,6 +77,12 @@ const UI = (() => {
 
   const OUTSIDE = [['low', '1-18'], ['even', 'Even'], ['red', 'Red'], ['black', 'Black'], ['odd', 'Odd'], ['high', '19-36'],
     ['d1', '1st 12'], ['d2', '2nd 12'], ['d3', '3rd 12'], ['c1', '2 to 1'], ['c2', '2 to 1'], ['c3', '2 to 1']];
+  /* A shop look: your own is what this phone last heard from the bank, anyone else's comes with the table. */
+  function lookOf(v, id, kind) {
+    const p = v.players.find(x => x.id === id);
+    const worn = id === v.you ? (store.get('pd-wearing') || {})[kind] : p && p.wearing && p.wearing[kind];
+    return new RegExp('^' + kind + '-[a-z0-9]+$').test(worn) ? worn : '';
+  }
   let spunRound = -1; // so the wheel turns once for each spin, not on every redraw
   function roulette(v, send, host, redraw) {
     const colour = Rules.roulette.colour;
@@ -87,7 +93,9 @@ const UI = (() => {
       spin.classList.add(spunRound === v.round ? 'stopped' : 'going');
       spunRound = v.round;
     }
-    const wheel = div('wheel', spin, el('i', 'marker'), done && el('div', 'ball ' + colour(v.number), String(v.number)));
+    /* The ball ends at the top, in the pocket the wheel has turned there. */
+    const orbit = Art.node('orbit' + (done ? (spin.classList.contains('going') ? ' going' : '') : ' waiting'), Art.ball(lookOf(v, v.you, 'ball')));
+    const wheel = div('wheel', spin, orbit, el('i', 'marker'), done && el('div', 'ball ' + colour(v.number), String(v.number)));
     const past = div('past', ...v.history.map(n => el('span', colour(n), String(n))));
     const mineBets = v.bets[v.you] || {}, total = Object.values(mineBets).reduce((a, b) => a + b, 0);
     const controls = [];
@@ -140,7 +148,11 @@ const UI = (() => {
     if (done) racedRound = v.round;
     const track = div('track', ...v.names.map((name, i) => {
       const place = done ? v.order.indexOf(i) : -1;
-      const horse = Art.node('horse' + (done ? (live ? ' run' : ' home') : ''), Art.horse(i));
+      /* A horse wears the look of whoever backed it: yours first, then the first backer's. */
+      const on = Object.entries(v.bets).filter(([, b]) => b.horse === i).map(([id]) => id);
+      if (!host && picked === i && v.phase === 'bet') on.push(v.you);
+      const owner = on.includes(v.you) ? v.you : on[0];
+      const horse = Art.node('horse' + (done ? (live ? ' run' : ' home') : ''), Art.horse(i, owner === undefined ? '' : lookOf(v, owner, 'horse')));
       if (done) { horse.style.setProperty('--end', (100 - place * 8) + '%'); horse.style.animationDuration = (2.2 + place * 0.3) + 's'; }
       const backers = v.phase === 'bet' || done ? Object.entries(v.bets).filter(([, b]) => b.horse === i).map(([id, b]) => nameOf(v, id) + ' ' + b.amount) : [];
       const lane = div('lane' + (place === 0 ? ' first' : ''), el('b', '', name + (place === 0 ? ' wins!' : '')), el('small', '', backers.join(', ')), div('course', horse));
@@ -198,7 +210,10 @@ const UI = (() => {
     if (spot === '' || !v.legal.some(m => m[0] === spot)) spot = '';
     const board = div('chessboard', ...order.map(i => {
       const p = v.board[i], to = v.legal.find(m => m[0] === spot && m[1] === i);
-      const b = button(p ? PIECE[p.toLowerCase()] + '\uFE0E' : '', () => {
+      /* Each side is drawn in its own player's set; without one, the usual symbols. */
+      const white = !!p && p === p.toUpperCase();
+      const art = p && Art.piece(lookOf(v, v.seats[white ? 0 : 1], 'chess'), p.toLowerCase(), white);
+      const b = button(p && !art ? PIECE[p.toLowerCase()] + '\uFE0E' : '', () => {
         if (to) {
           let promo;
           if (to[2]) promo = (prompt('Promote to: q (queen), r (rook), b (bishop) or n (knight)', 'q') || 'q').toLowerCase()[0];
@@ -210,6 +225,7 @@ const UI = (() => {
       }, 'sq ' + ((i % 8 + (i >> 3)) % 2 ? 'dark' : 'light') + (p ? (p === p.toUpperCase() ? ' white' : ' black') : '') +
         (spot === i ? ' chosen' : '') + (to ? ' target-sq' : '') + (v.last && v.last.includes(i) ? ' last' : ''));
       b.dataset.sq = i;
+      if (art) b.append(Art.node('piece', art));
       if (p) b.setAttribute('aria-label', (p === p.toUpperCase() ? 'white ' : 'black ') + p.toLowerCase());
       return b;
     }));
@@ -221,7 +237,7 @@ const UI = (() => {
   }
 
   /* Ships are straight runs of squares, so each can be drawn as one picture laid over them. */
-  function wornFleet() { const f = (store.get('pd-wearing') || {}).fleet; return /^fleet-[a-z]+$/.test(f) ? f : ''; }
+  function wornFleet() { const f = (store.get('pd-wearing') || {}).fleet; return /^fleet-[a-z0-9]+$/.test(f) ? f : ''; }
   function hull(cells, set, cls) {
     const c = [...cells].sort((a, b) => a - b), down = c.length > 1 && c[1] - c[0] === 10;
     const d = Art.node('hull ' + (cls || ''), Art.ship(set, c.length, down));

@@ -42,22 +42,25 @@ const Art = (() => {
   /* ---- Horses: six with their own coats, silks and saddle numbers. ---- */
   const SILKS = [['#e23b4e', '#fff', 'plain', '#7a4421'], ['#2f6fe0', '#ffd23f', 'hoops', '#3a2a22'], ['#f28c28', '#1d1d1d', 'sash', '#b8743a'],
     ['#7b3fb3', '#7df0ff', 'spots', '#1f1b1d'], ['#1f9d5b', '#fff', 'halves', '#d8d2c6'], ['#f4f1e8', '#e23b4e', 'star', '#8a5a34']];
-  function horse(i) {
-    const [a, b, pattern, coat] = SILKS[i], clip = uid();
+  function horse(i, id) {
+    const skin = (Art.HORSES || {})[id] || {};
+    const [a, b, pattern, own] = SILKS[i], clip = uid(), hide = uid(), coat = skin.coat || own, hair = skin.hair || '#1c130d';
+    const BODY = 'M28 52q4-16 28-12l30 2 16-24q8-10 22 2l4 12-8 4-12-6-8 22q-6 14-26 12l-24-1q-20 1-22-11z';
     const torso = 'M54 20q10-8 22-2l-4 20h-16z';
     const mark = { plain: '', hoops: `<path d="M50 22h32M50 31h32" stroke="${b}" stroke-width="5"/>`, sash: `<path d="M52 16l26 24" stroke="${b}" stroke-width="7"/>`,
       spots: [[60, 22], [70, 26], [62, 33]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="${b}"/>`).join(''),
       halves: `<rect x="65" y="10" width="20" height="34" fill="${b}"/>`, star: `<path d="M65 20l2.6 6h6l-5 4 2 7-5.600-4-5.600 4 2-7-5-4h6z" fill="${b}"/>` }[pattern];
     const leg = (x, cls) => `<g class="leg ${cls}" style="transform-origin:${x}px 56px"><path d="M${x - 4} 54l3 18-5 14h7l7-15-2-17z" fill="${coat}"/><path d="M${x - 6} 86h8v4h-9z" fill="#111"/></g>`;
-    return svg('0 0 130 94', leg(42, 'l2') + leg(92, 'l1') +
-      `<path class="tail" d="M32 46Q12 42 2 62Q18 56 34 56Z" fill="#1c130d"/>` +
-      `<path d="M28 52q4-16 28-12l30 2 16-24q8-10 22 2l4 12-8 4-12-6-8 22q-6 14-26 12l-24-1q-20 1-22-11z" fill="${coat}"/>` +
-      `<path d="M101 18l2-12 8 10z" fill="${coat}"/><path d="M86 42l16-24" stroke="#1c130d" stroke-width="6" stroke-linecap="round"/><circle cx="114" cy="22" r="2.4" fill="#111"/>` +
+    return svg('0 -6 130 100', (skin.back ? skin.back() : '') + leg(42, 'l2') + leg(92, 'l1') +
+      `<path class="tail" d="M32 46Q12 42 2 62Q18 56 34 56Z" fill="${hair}"/>` +
+      `<path d="${BODY}" fill="${coat}"${skin.glow ? ` style="filter:drop-shadow(0 0 4px ${skin.glow})"` : ''}/>` +
+      (skin.body ? `<clipPath id="${hide}"><path d="${BODY}"/></clipPath><g clip-path="url(#${hide})">${skin.body()}</g>` : '') +
+      `<path d="M101 18l2-12 8 10z" fill="${coat}"/><path d="M86 42l16-24" stroke="${hair}" stroke-width="6" stroke-linecap="round"/><circle cx="114" cy="22" r="2.4" fill="#111"/>` +
       leg(48, 'l1') + leg(86, 'l2') +
       `<rect x="52" y="40" width="26" height="16" rx="3" fill="#fbfaf6" stroke="${a}" stroke-width="2"/><text x="65" y="53" text-anchor="middle" font-size="13" font-weight="800" fill="#17231d">${i + 1}</text>` +
       `<clipPath id="${clip}"><path d="${torso}"/></clipPath><path d="${torso}" fill="${a}"/><g clip-path="url(#${clip})">${mark}</g>` +
       `<path d="M62 38l18 6 2 8" fill="none" stroke="#fbfaf6" stroke-width="6" stroke-linecap="round"/><path d="M72 24l18 14" stroke="${a}" stroke-width="6" stroke-linecap="round"/>` +
-      `<circle cx="80" cy="11" r="8" fill="#e8b98e"/><path d="M71 11a9 9 0 0118-2l6 3H71z" fill="${b === '#1d1d1d' ? a : b}" stroke="#0006"/>`, 'horse-art');
+      `<circle cx="80" cy="11" r="8" fill="#e8b98e"/><path d="M71 11a9 9 0 0118-2l6 3H71z" fill="${b === '#1d1d1d' ? a : b}" stroke="#0006"/>` + (skin.front ? skin.front() : ''), 'horse-art');
   }
 
   /* ---- A European wheel, pockets in their real order. ---- */
@@ -78,5 +81,5 @@ const Art = (() => {
   /* Degrees to turn the wheel so this number sits under the marker at the top. */
   const turnTo = num => -ORDER.indexOf(num) * 360 / 37;
 
-  return { svg, node, ship, horse, wheel, turnTo };
+  return { svg, node, ship, horse, wheel, turnTo, FLEETS };
 })();

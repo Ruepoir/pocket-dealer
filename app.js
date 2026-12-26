@@ -217,7 +217,7 @@
               person = r.person;
               if (!seated.includes(person)) seated.push(person);
               rules.join(state, person, r.name, r.stack);
-              state.players.find(p => p.id === person).plate = r.plate || null;
+              Object.assign(state.players.find(p => p.id === person), { plate: r.plate || null, wearing: r.wearing || {} });
               const old = conns.get(person);
               conns.set(person, conn);
               if (old && old !== conn) old.close();
