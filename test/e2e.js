@@ -69,7 +69,7 @@ async function signInChecks({ open, signIn, text, padSize }) {
 
   const stranger = await open();
   await signIn(stranger, 'Asha', '2222');
-  await text(stranger, '#signNote', 'That PIN is not right.');
+  await text(stranger, '#signNote', 'That password is not right.');
 
   const pad = await open(padSize);
   await signIn(pad, 'Robin', '9999');
@@ -284,7 +284,7 @@ async function bankPageChecks({ open, signIn, text, bank, padSize }) {
   await pad.locator('#boardRows tr', { hasText: 'Dev' }).locator('button').click();
   await pad.fill('#newPin', '4321');
   await pad.click('#pinForm button');
-  await text(pad, '#pinNote', 'PIN changed');
+  await text(pad, '#pinNote', 'Password changed');
   const dev = await open();
   await signIn(dev, 'Dev', '4321');
   await text(dev, '#roleName', 'Player');

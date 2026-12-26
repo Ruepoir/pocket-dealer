@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=17">
+<link rel="apple-touch-icon" href="icon.png?v=18">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -19,7 +19,8 @@
     <p>Sign in to the family table. A new name makes a new account.</p>
     <label>House code <input id="house" maxlength="12" autocapitalize="characters" autocomplete="off" required></label>
     <label>Your name <input id="name" maxlength="16" autocomplete="off" required></label>
-    <label>4-digit PIN <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+    <label>Your 4-digit password <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+    <p class="muted">You choose the password. It is only for your account.</p>
     <p class="error" id="signNote"></p>
     <button class="primary wide">Sign in</button>
   </form>
@@ -61,8 +62,8 @@
         <div class="row"><button class="primary">Top up</button><button type="button" id="penalise" class="danger">Penalise</button></div>
       </form>
       <form id="pinForm">
-        <label>New 4-digit PIN <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
-        <button class="wide">Set new PIN</button>
+        <label>New 4-digit password <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+        <button class="wide">Set new password</button>
       </form>
       <button type="button" id="suspend" class="wide">Suspend</button>
     </div>
@@ -147,19 +148,19 @@
       <label class="switch">Daily streak reminder <input type="checkbox" data-notify="reminders"></label>
       <p class="muted" id="notifyNote" role="status"></p>
     </div>
-    <p class="muted">Signing out leaves your chips in the family bank. Sign in again with your name and PIN.</p>
+    <p class="muted">Signing out leaves your chips in the family bank. Sign in again with your name and password.</p>
     <button id="reset" class="danger wide">Sign out</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=17"></script>
-<script src="bank-config.js?v=17"></script>
-<script src="bank.js?v=17"></script>
-<script src="common.js?v=17"></script>
-<script src="art.js?v=17"></script>
-<script src="skins.js?v=17"></script>
-<script src="games.js?v=17"></script>
-<script src="social.js?v=17"></script>
-<script src="start.js?v=17"></script>
-<script src="tutorial.js?v=17"></script>
+<script src="vendor/jsQR.js?v=18"></script>
+<script src="bank-config.js?v=18"></script>
+<script src="bank.js?v=18"></script>
+<script src="common.js?v=18"></script>
+<script src="art.js?v=18"></script>
+<script src="skins.js?v=18"></script>
+<script src="games.js?v=18"></script>
+<script src="social.js?v=18"></script>
+<script src="start.js?v=18"></script>
+<script src="tutorial.js?v=18"></script>
 </body>
 </html>

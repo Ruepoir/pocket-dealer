@@ -215,7 +215,7 @@
   };
   $('pinForm').onsubmit = e => {
     e.preventDefault();
-    act('reset_pin', { p_pin: $('newPin').value }, () => 'PIN changed.');
+    act('reset_pin', { p_pin: $('newPin').value }, () => 'Password changed.');
   };
   $('closeBoard').onclick = () => $('boardDialog').close();
   /* ---- The shop ---- */
