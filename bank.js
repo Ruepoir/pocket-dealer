@@ -15,6 +15,9 @@
     not_seated: 'That player is no longer at the table.',
     unbalanced: 'That hand did not add up.',
     short: 'Not enough chips for that.',
+    cap_reached: 'You have won all you can on your own today. Come back tomorrow.',
+    over_limit: 'That bet is over the limit.',
+    bad_round: 'That round has already ended.',
   };
   const bankMessage = code => MESSAGES[code] || 'The bank refused that.';
 
