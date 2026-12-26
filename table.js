@@ -239,7 +239,7 @@
     selected = seat;
     $('seatName').textContent = p.name;
     $('foldFor').hidden = !(Poker.betting(game) && p.inHand && !p.folded);
-    $('giveAmount').value = game.settings.startChips;
+    $('giveAmount').value = game.settings.bb * 10; // small, so one stray tap on Penalise cannot empty a stack
     $('giveNote').textContent = Poker.betting(game) && p.inHand ? 'They are in this hand, so changes take effect after it.' : '';
     $('seatHints').value = typeof p.hints === 'boolean' ? (p.hints ? 'on' : 'off') : '';
     $('sitBtn').textContent = p.sitOut || p.skip ? 'Bring back in' : 'Sit out';
