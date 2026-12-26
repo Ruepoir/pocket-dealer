@@ -64,12 +64,12 @@
   function practice() {
     const root = el('div', 'practice');
     const BOARD = ['Ah', '7d', '2c', '9s', 'Kd'], MINE = ['As', 'Ks'], HERS = ['Qh', 'Ac'];
-    let step = 0, chips = 995, pot = 15, bet = 40, seen = false;
+    let step = 0, chips = 995, pot = 15, bet = 0, seen = false;
     const STEPS = [
       { shown: 0, say: 'You and Rosa have two private cards each. Press and hold the button to look at yours.' },
       { shown: 0, say: 'Ace and king is a strong start. Before the deal, you had to put in 5 and Rosa 10. To stay in, you must match her: tap Call to pay 5 more.', go: 'Call', pay: 5, adds: 5 },
       { shown: 3, say: 'This is the flop: the first three table cards, turned over together. Your ace and the table ace make a pair. Rosa checks, meaning she bets nothing. Tap Check to do the same.', go: 'Check' },
-      { shown: 4, say: 'This is the turn: the fourth table card. Rosa checks again. Your pair is still good, so choose an amount and bet. She has to match it or give up.', go: 'Bet', slider: true },
+      { shown: 4, say: 'This is the turn: the fourth table card. Rosa checks again. Your pair is still good, so tap chips to build a bet. She has to match it or give up.', go: 'Bet', chips: true },
       { shown: 5, say: 'Rosa called. This is the river: the fifth and last table card. A king, so you now have two pairs. Rosa bets 50. Tap Call to match it.', go: 'Call', pay: 50, adds: 100 },
       { shown: 5, say: '', end: true },
     ];
@@ -95,22 +95,25 @@
         hold.addEventListener('contextmenu', e => e.preventDefault());
         controls.append(hold);
       } else if (s.end) {
-        controls.append(button('Play it again', 'target', () => { step = 0; chips = 995; pot = 15; seen = false; draw(); }));
+        controls.append(button('Play it again', 'target', () => { step = 0; chips = 995; pot = 15; bet = 0; seen = false; draw(); }));
       } else {
         const go = button(s.go, 'target', () => {
-          if (s.slider) { chips -= bet; pot += bet * 2; }
+          if (s.chips) { chips -= bet; pot += bet * 2; }
           if (s.pay) { chips -= s.pay; pot += s.adds; }
           step++;
           if (STEPS[step].end) chips += pot;
           draw();
         });
         controls.append(button('Fold', 'danger', () => draw('Folding would give up the pot. Your hand is worth playing, so tap ' + s.go + '.')), go);
-        if (s.slider) {
-          const range = el('input'); range.type = 'range'; range.min = 10; range.max = 100; range.step = 10; range.value = bet;
-          range.setAttribute('aria-label', 'Bet size');
-          const set = () => { bet = Number(range.value); go.textContent = 'Bet ' + bet; };
-          range.oninput = set; set();
-          controls.prepend(range);
+        if (s.chips) {
+          const label = () => { go.textContent = bet ? 'Bet ' + bet : 'Tap a chip first'; go.disabled = !bet; };
+          const tray = el('div', 'tray');
+          for (const value of [5, 25, 100]) {
+            const pick = button('', 'pick', () => { bet = Math.min(200, bet + value); label(); });
+            pick.setAttribute('aria-label', 'Add ' + value); pick.append(chipEl(value)); tray.append(pick);
+          }
+          tray.append(button('Clear', 'small', () => { bet = 0; label(); }));
+          controls.prepend(tray); label();
         }
       }
       root.replaceChildren(...hers, board, el('div', 'muted', 'Pot ' + pot), mine, el('div', 'muted', 'Your chips ' + chips), say, controls);

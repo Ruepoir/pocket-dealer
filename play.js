@@ -10,7 +10,7 @@
   const solo = count >= 3 && count <= 6 ? count : 0; // practising against computer players
   const name = account.name, room = query || (store.get('pd-last') || {}).room;
   if (!room && !solo) return location.replace('index.html');
-  let picked = 0, hintCache = { key: '' }, deadline = 0;
+  let pickSpot = '', picked = 0, hintCache = { key: '' }, deadline = 0;
   let peer = null, conn = null, view = null, peeking = false, timer = null, heard = 0, before = null, leaving = false;
 
   function join() {
@@ -42,6 +42,7 @@
     const old = peer; peer = null; view = null;
     if (old) old.destroy();
     store.set('pd-last', { room: '' });
+    if ($('hintAsk').open) $('hintAsk').close();
     $('game').hidden = true; $('waiting').hidden = false;
     $('waiting').classList.add('stopped');
     $('joinError').textContent = message;
@@ -121,6 +122,7 @@
     const win = view.results && view.results.find(r => r.seat === p.seat);
     status(o ? 'Your turn'
       : p.sitOut ? 'The dealer has sat you out'
+      : p.skip && !p.inHand ? 'You miss ' + p.skip + ' more hand' + (p.skip > 1 ? 's' : '')
       : win ? 'You win ' + win.amount + (win.hand ? ' (' + win.hand.toLowerCase() + ')' : '')
       : view.results ? 'Hand over'
       : turn ? (p.folded ? 'You folded' : p.allIn ? 'You are all in' : 'Waiting for your turn')
@@ -137,7 +139,10 @@
     $('actions').hidden = !o;
     showHint();
     if (!o) return openPicker(false);
-    if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); openPicker(false); }
+    const spot = [view.handNo, view.phase, view.currentBet].join();
+    if (!old.mine) { enter($('actions'), 'rise'); sound('turn'); }
+    if (!old.mine || spot !== pickSpot) openPicker(false); else if (!$('picker').hidden) drawPicker();
+    pickSpot = spot;
     $('call').textContent = o.canCheck ? 'Check' : 'Call ' + o.toCall;
     $('raise').hidden = !o.canRaise;
     $('raise').textContent = view.currentBet ? 'Raise' : 'Bet';
@@ -190,7 +195,7 @@
   }
 
   /* Hints are offered only if the dealer allows them, and each player says yes or no for themselves. */
-  const hintRoom = () => solo ? 'solo' : room;
+  const hintRoom = () => solo ? 'solo' : room + ':' + view.lobby; // asked again in each new lobby
   const hintChoice = () => { const c = store.get('pd-hints'); return c && c.room === hintRoom() ? c.on : null; };
   function chooseHints(on) {
     store.set('pd-hints', { room: hintRoom(), on });

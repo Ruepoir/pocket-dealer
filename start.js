@@ -20,7 +20,8 @@
     $('resume').hidden = player || !(store.get('pd-table') || {}).game;
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     const bank = store.get('pd-chips');
-    $('balance').textContent = bank ? bank.chips : '—';
+    $('balance').textContent = bank ? bank.chips : 'No chips yet';
+    $('balance').classList.toggle('none', !bank);
     $('stacks').replaceChildren(...(bank ? [chipStacks(bank.chips)] : []));
     $('bankNote').textContent = bank ? 'At ' + (bank.dealer ? bank.dealer + '’s' : 'your last') + ' table' : 'Join a lobby to be given chips.';
   }

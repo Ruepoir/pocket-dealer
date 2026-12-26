@@ -13,9 +13,9 @@ their hints, sit them out, move the button, send a message, fold for them or rem
 iPad screen must stay on.
 
 ## Table setup
-Open table asks how the game should run: start everyone fresh (the default, with scores still adding up) or carry on chips, starting chips, blinds (and whether they
-double), turn timer, AI players, hints, pot chips on or off, and automatic top-ups. Table settings changes most
-of these later. If hints are allowed, each player chooses whether to see them.
+New lobby asks how the game should run: starting chips, blinds (and whether they double), turn timer, AI players,
+hints, pot chips on or off, and automatic top-ups. Table settings changes most of these later. If hints are allowed,
+each player chooses whether to see them.
 
 ## Chips between lobbies
 Every new lobby starts everyone level. When someone who has played before joins, the dealer chooses whether they get

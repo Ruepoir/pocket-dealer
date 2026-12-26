@@ -56,7 +56,7 @@
     return {
       settings: Object.assign({ startChips: 1000, sb: 5, bb: 10, hints: false, showChips: true, timer: 0, blindsEvery: 0, topUp: false }, settings),
       players: [], phase: 'lobby', board: [], deck: [], dealerSeat: -1, turnSeat: null,
-      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {}, past: {},
+      currentBet: 0, minRaise: 0, results: null, handNo: 0, nextSeat: 0, bank: {}, past: {}, lobby: Date.now().toString(36) + randomInt(1e6),
     };
   }
   const bySeat = (g, seat) => g.players.find(p => p.seat === seat);
@@ -94,6 +94,7 @@
     const g = createGame(Object.assign({}, old.settings, settings));
     g.past = Object.assign({}, old.past);
     for (const [key, r] of Object.entries(old.bank)) {
+      if (key.endsWith(' (ai)')) continue; // computer players are new every time
       if (!r.hands && r.chips === r.boughtIn && !r.carried) continue; // never did anything: keep what we knew
       const was = g.past[key] || { net: 0, hands: 0, wins: 0 };
       g.past[key] = { name: r.name, chips: r.chips, net: was.net + r.chips - r.boughtIn, hands: was.hands + r.hands, wins: was.wins + r.wins };
@@ -339,7 +340,7 @@
     const me = seat === null ? null : bySeat(g, seat);
     return {
       phase: g.phase, board: g.board.slice(), pot: total, currentBet: g.currentBet, turnSeat: g.turnSeat,
-      dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo,
+      dealerSeat: g.dealerSeat, results: g.results, handNo: g.handNo, lobby: g.lobby || '',
       // The dealer can allow or block hints for one player, over the table's own setting.
       settings: me && typeof me.hints === 'boolean' ? Object.assign({}, g.settings, { hints: me.hints }) : g.settings,
       players: g.players.map(p => ({ seat: p.seat, name: p.name, chips: p.chips, pending: g.bank[nameKey(p.name)].pending || 0, offer: seat === null ? g.bank[nameKey(p.name)].offer || 0 : 0, bet: p.bet, total: p.total, last: p.last,

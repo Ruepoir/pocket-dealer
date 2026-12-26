@@ -155,10 +155,11 @@
     const ended = v.phase === 'showdown' && (old.phase !== 'showdown' || dealt);
     before = { handNo: v.handNo, board: v.board.length, phase: v.phase, players: v.players, currentBet: v.currentBet, turnSeat: v.turnSeat };
     noteMoves(v, old, dealt);
+    for (const [seat, m] of moves) if (!v.players.some(p => p.seat === seat)) { clearTimeout(m.timer); moves.delete(seat); }
     const chipsOn = v.settings.showChips;
     // The pot holds only what has arrived: chips still in front of a player are added when they get there.
     const waiting = [...moves.values()].reduce((s, m) => s + m.amount, 0);
-    const potValue = v.players.reduce((s, p) => s + p.total, 0) - waiting;
+    const potValue = Math.max(0, v.players.reduce((s, p) => s + p.total, 0) - waiting);
     const potOpen = playing || waiting > 0;
     $('pot').textContent = potOpen ? 'Pot ' + potValue : '';
     $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
@@ -169,10 +170,11 @@
     $('potChips').replaceChildren(...(chipsOn && potOpen && potValue ? [chipStacks(potValue)] : []));
     $('felt').classList.toggle('chips-on', chipsOn);
     const turn = v.players.find(p => p.seat === v.turnSeat);
-    const ready = v.players.filter(Poker.canPlay).length;
+    const ready = v.players.filter(p => !p.sitOut && !p.skip && (p.chips > 0 || v.settings.topUp
+      || Bot.isBot(game.players.find(x => x.seat === p.seat).id))).length;
     $('message').textContent = turn ? turn.name + "'s turn"
       : v.results ? v.results.map(r => r.name + ' wins ' + r.amount + (r.hand ? ' with ' + r.hand.toLowerCase() : '')).join(' · ')
-      : ready < 2 ? 'Waiting for at least 2 players' : 'Ready when you are';
+      : ready < 2 ? (v.players.length < 2 ? 'Waiting for at least 2 players' : 'Not enough players: top someone up or bring them back in') : 'Ready when you are';
     $('deal').hidden = playing;
     $('deal').disabled = ready < 2;
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
@@ -304,8 +306,8 @@
       clockKey = '';
     }
     else if (what === 'reset' && confirm('Reset all scores? Everyone goes back to the starting chips.')) {
-      const fresh = Poker.createGame(game.settings);
-      fresh.past = game.past;
+      const fresh = Poker.createGame(game.settings); // all-time scores go too
+      moves.forEach(m => clearTimeout(m.timer)); moves.clear();
       game.players.filter(p => !p.leaving).forEach(p => Poker.addPlayer(fresh, p.id, p.name));
       game = fresh;
     } else return;

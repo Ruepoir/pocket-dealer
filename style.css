@@ -277,3 +277,42 @@ dialog { max-height: 92vh; overflow-y: auto; }
 .offer { background: #0b3424; border: 2px solid #f2c14e; border-radius: 14px; padding: 8px 14px; margin: 8px auto; max-width: 640px; text-align: center; }
 .offer .row { justify-content: center; margin-top: 6px; }
 .offer .row button { flex: 0 1 auto; margin: 0; }
+
+/* Finish: depth on the felt, cards and buttons */
+body { background: radial-gradient(130% 90% at 50% 0%, #14503a 0%, #0b2a1e 62%) fixed #0b2a1e; }
+button { box-shadow: 0 2px 0 #0006; transition: transform .08s, filter .15s; }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f2c14e; outline-offset: 2px; }
+button.primary { background: linear-gradient(#f8d273, #eab53c); }
+.tray button, #pickChips button, #leave { box-shadow: none; background: none; }
+.card:not(.empty) { box-shadow: 0 3px 8px #0006; }
+dialog { box-shadow: 0 18px 60px #000a; border: 1px solid #ffffff1f; }
+dialog h2 { text-align: center; margin: 6px 0 14px; }
+#felt { background: radial-gradient(ellipse at 50% 35%, #187a52, #0f5336 75%); box-shadow: 0 10px 30px #0007, inset 0 0 0 3px #f2c14e33, inset 0 0 50px #0005; }
+.seat { background: #0d4029; box-shadow: 0 4px 12px #0005; }
+.seat .give { display: inline-block; margin-top: 6px; padding: 4px 16px; border-radius: 20px; background: #ffffff1c; font-size: 13px; font-weight: 600; }
+.home header strong { font-size: 24px; }
+.home #home { padding: 0 8px; }
+.home #bank { border: 1px solid #f2c14e33; box-shadow: 0 8px 24px #0006; }
+.home #balance { color: #f2c14e; }
+.home #home:has(#openTable:not([hidden])) { margin-top: 14vh; }
+.home #balance.none { font-size: 24px; color: inherit; opacity: .6; }
+#closeAi, #closeSetup { display: block; margin: 14px auto 0; }
+.tray { display: flex; gap: 6px; justify-content: center; align-items: center; width: 100%; }
+.tray button.pick { padding: 4px; flex: none; }
+.tray button.small { flex: none; background: #e9e5d8; }
+
+/* iPad on its side: keep the Deal button and the seats on one screen */
+@media (orientation: landscape) and (max-height: 900px) {
+  #join:not(.compact) img { width: 124px; height: 124px; }
+  #join:not(.compact) #code { font-size: 36px; }
+  #setup label { margin-top: 4px; display: flex; gap: 6px; align-items: center; max-width: 210px; }
+  #setup input { width: 80px; font-size: 16px; padding: 4px 6px; }
+  #offers .row { margin: 4px 0; }
+  #join:not(.compact) ~ #felt #board, #join:not(.compact) ~ #felt #shoe, #join:not(.compact) ~ #felt #pot { display: none; }
+  .seat { padding: 6px 10px; }
+  .seat .cards { min-height: 52px; margin: 2px 0; }
+  .seat .give { margin-top: 0; padding: 2px 14px; }
+  #felt .seat .cards { --w: 38px; }
+}
+@media (orientation: landscape) and (max-height: 900px) { #felt { margin: 4px 0; padding-top: 4px; padding-bottom: 4px; } #offers:empty { display: none; } main { padding-bottom: 0; margin-bottom: 0; } }
