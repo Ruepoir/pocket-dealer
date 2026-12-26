@@ -134,3 +134,36 @@ test('setup refuses a code or name the app cannot type', async () => {
   await assert.rejects(db.sql("select setup_house('THIRTEENCHARS', 'Robin', '9999')"), /12/);
   await assert.rejects(db.sql("select setup_house('EMERAD', 'A name far too long to type', '9999')"), /16/);
 });
+const suspend = (f, person, on = true, token = f.dealer) => f.db.rpc('suspend', { p_token: token, p_person: person, p_on: on });
+const idOf = async (f, name) => (await f.db.sql(`select id from people where name = '${name}'`))[0].id;
+test('suspending signs a player out and keeps them out until lifted', async () => {
+  const f = await family(), a = await idOf(f, 'Asha');
+  assert.deepEqual(await suspend(f, a), { ok: true });
+  assert.equal((await f.me(f.asha)).error, 'not_signed_in');
+  assert.equal((await f.join('Asha', '1111')).error, 'suspended');
+  assert.equal((await f.join('Asha', '0000')).error, 'bad_pin', 'a wrong PIN learns nothing');
+  await suspend(f, a, false);
+  assert.ok((await f.join('Asha', '1111')).token);
+  assert.equal(await f.bal(f.ben), 1000);
+});
+test('the hand in progress still counts, then the table is told who to remove', async () => {
+  const f = await family(), t = await f.ticket(f.asha), [a, b] = await f.both();
+  await suspend(f, a);
+  const r = await f.settle(1, [{ person: a, delta: -10 }, { person: b, delta: 10 }]);
+  assert.deepEqual([r.stacks[a], r.stacks[b], r.suspended], [990, 1010, [a]]);
+  assert.deepEqual((await f.db.rpc('open_table', { p_token: f.dealer, p_table: f.table })).suspended, [a]);
+  assert.equal((await f.sitWith(t)).error, 'bad_ticket');
+});
+test('only the dealer suspends, and only players', async () => {
+  const f = await family(), a = await idOf(f, 'Asha');
+  assert.equal((await suspend(f, a, true, f.ben)).error, 'not_dealer');
+  assert.deepEqual(await suspend(f, await idOf(f, 'Robin')), { ok: false });
+  assert.equal((await f.me(f.dealer)).role, 'dealer');
+});
+test('only the dealer sees who is suspended', async () => {
+  const f = await family(), a = await idOf(f, 'Asha');
+  await suspend(f, a);
+  const see = async t => (await f.db.rpc('leaderboard', { p_token: t })).rows.find(r => r.name === 'Asha');
+  assert.equal((await see(f.dealer)).suspended, true);
+  assert.equal((await see(f.ben)).suspended, undefined);
+});

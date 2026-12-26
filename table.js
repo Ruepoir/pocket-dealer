@@ -92,6 +92,16 @@
       if (conn && conn.open) conn.send({ type: 'reseat' }); // their phone comes back with a fresh ticket
     }
   }
+  /* The dealer has suspended these people: they come off the table. */
+  function drop(list) {
+    for (const person of list || []) {
+      const p = seatOf(person);
+      if (!p) continue;
+      const conn = conns.get(p.id);
+      if (conn) { if (conn.open) conn.send({ type: 'left' }); conns.delete(p.id); }
+      Poker.removePlayer(game, p.seat);
+    }
+  }
   /* Sends everything outstanding, oldest first. Throws when the bank cannot be reached. */
   async function flush() {
     while (unsaved.length) {
@@ -101,6 +111,7 @@
         unsaved.shift();
         bankNote = '';
         if (!unsaved.length && hand.table === lobby) for (const [person, stack] of Object.entries(r.stacks)) align(person, stack);
+        if (hand.table === lobby) drop(r.suspended);
       } catch (e) {
         if (e.code === 'offline' || e.code === 'not_signed_in') throw e; // it waits
         unsaved.shift(); // refused for good: retrying would only block the table
@@ -113,6 +124,7 @@
     if (!bankOpen) {
       const r = await ask('open_table', { p_table: lobby });
       lobby = r.table; bankOpen = true;
+      drop(r.suspended);
       refresh();
     }
     while (gone.length) {

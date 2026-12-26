@@ -11,6 +11,7 @@
     not_signed_in: 'Please sign in again.',
     bad_ticket: 'That seat request ran out. Join again.',
     no_chips: 'You have no chips left.',
+    suspended: 'This account is suspended. Ask the dealer.',
     not_seated: 'That player is no longer at the table.',
     unbalanced: 'That hand did not add up.',
     short: 'Not enough chips for that.',

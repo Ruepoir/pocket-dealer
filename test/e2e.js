@@ -45,6 +45,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await playerChecks(t);
     await bankPageChecks(t);
     await reviewChecks(t);
+    await dealerChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -87,6 +88,21 @@ async function gameListChecks({ open, signIn, text, padSize }) {
   const below = await tutorial.boundingBox();
   assert.ok(below.y >= thumb.y + thumb.height - 1 && below.y < thumb.y + thumb.height + 30, 'tutorial sits under the thumbnail');
   assert.equal(await asha.locator('#games >> text=Coming soon').count(), 6);
+  for (const id of ['poker', 'blackjack', 'roulette', 'higher', 'horses', 'chess', 'battleships']) {
+    const art = await asha.locator(`[data-game=${id}] .thumb`).boundingBox(), help = asha.locator(`[data-game=${id}] >> text=Tutorial`);
+    const box = await help.boundingBox();
+    assert.ok(box.y >= art.y + art.height - 1 && box.y < art.y + art.height + 30, id + ': tutorial under the picture');
+    await help.click();
+    const dialog = asha.locator('dialog.tutorial[open]');
+    assert.equal(await dialog.getAttribute('data-game'), id);
+    const pages = Number((await dialog.locator('header span').textContent()).split(' of ')[1]);
+    assert.ok(pages >= 4, id + ' has ' + pages + ' pages');
+    for (let n = 1; n < pages; n++) await dialog.locator('button', { hasText: 'Next' }).last().click();
+    assert.ok((await dialog.locator('button.choice').count()) >= 2, id + ' ends with a question');
+    await dialog.locator('button.choice').first().click();
+    await dialog.locator('p.say', { hasText: /Correct|Not quite/ }).waitFor();
+    await asha.keyboard.press('Escape');
+  }
   await tutorial.click();
   await asha.waitForSelector('dialog.tutorial[open]');
   await asha.keyboard.press('Escape');
@@ -262,7 +278,7 @@ async function bankPageChecks({ open, signIn, text, bank, padSize }) {
   await pad.click('#openBoard');
   await pad.locator('#boardRows tr', { hasText: 'Dev' }).locator('button').click();
   await pad.fill('#newPin', '4321');
-  await pad.click('#pinForm button.primary');
+  await pad.click('#pinForm button');
   await text(pad, '#pinNote', 'PIN changed');
   const dev = await open();
   await signIn(dev, 'Dev', '4321');
@@ -341,4 +357,50 @@ async function reviewChecks({ open, signIn, text, bank, home, padSize }) {
   await pad.reload();
   await pad.click('[data-game=poker] .thumb');
   assert.ok(await pad.locator('#resume').isHidden());
+}
+
+async function dealerChecks({ open, signIn, text, bank, home, padSize }) {
+  const q = sql => bank.db.sql(sql);
+  const jo = async () => (await q("select balance, suspended from people where name = 'Jo'"))[0];
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.click('[data-game=poker] .thumb'); await pad.click('#openTable');
+  await pad.selectOption('#setupForm select[name=bots]', '0');
+  await pad.click('#setupForm button.primary');
+  await text(pad, '#status', 'Table open');
+  const room = await pad.textContent('#code');
+  const phone = await open();
+  await signIn(phone, 'Jo', '1234');
+  await phone.waitForSelector('#games .game');
+  await phone.goto(home + 'play.html?room=' + room);
+  await until('Jo seated', async () => await pad.locator('.seat', { hasText: 'Jo' }).count() === 1);
+
+  await pad.goto(home);
+  assert.equal(await pad.textContent('#openBoard'), 'Players');
+  const manage = async () => { await pad.click('#openBoard'); await pad.locator('#boardRows tr', { hasText: 'Jo' }).locator('button').click(); };
+  await manage();
+  await pad.fill('#topAmount', '100');
+  await pad.click('#penalise');
+  await text(pad, '#pinNote', 'Took 100');
+  assert.equal((await jo()).balance, 900);
+
+  await pad.locator('#boardRows tr', { hasText: 'Jo' }).locator('button').click();
+  await pad.click('#suspend');
+  await text(pad, '#boardRows', 'Suspended');
+  assert.equal((await jo()).suspended, true);
+  await pad.click('#closeBoard');
+  await pad.click('[data-game=poker] .thumb'); await pad.click('#resume');
+  await until('Jo removed from the table', async () => await pad.locator('.seat', { hasText: 'Jo' }).count() === 0);
+  await until('the chips freed', async () => (await q("select count(*)::int as n from seats s join people p on p.id = s.person where p.name = 'Jo'"))[0].n === 0);
+  const again = await open();
+  await signIn(again, 'Jo', '1234');
+  await text(again, '#signNote', 'suspended');
+
+  await pad.goto(home);
+  await manage();
+  assert.equal(await pad.textContent('#suspend'), 'Allow back in');
+  await pad.click('#suspend');
+  await until('Jo allowed back', async () => (await jo()).suspended === false);
+  await again.click('#create button.primary');
+  await again.waitForSelector('#games .game');
 }

@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=11">
+<link rel="apple-touch-icon" href="icon.png?v=12">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -47,16 +47,20 @@
   </dialog>
 
   <dialog id="boardDialog">
-    <h2>Leaderboard</h2>
+    <h2 id="boardName">Leaderboard</h2>
     <table><tbody id="boardRows"></tbody></table>
-    <form id="topForm" hidden>
-      <label><span id="topFor"></span> <input id="topAmount" type="number" inputmode="numeric" min="1" max="100000" value="500" required></label>
-      <button class="primary wide">Top up</button>
-    </form>
-    <form id="pinForm" hidden>
-      <label><span id="pinFor"></span> <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
-      <button class="primary wide">Set new PIN</button>
-    </form>
+    <div id="manage" hidden>
+      <h3 id="managing"></h3>
+      <form id="topForm">
+        <label>Chips <input id="topAmount" type="number" inputmode="numeric" min="1" max="100000" value="500" required></label>
+        <div class="row"><button class="primary">Top up</button><button type="button" id="penalise" class="danger">Penalise</button></div>
+      </form>
+      <form id="pinForm">
+        <label>New 4-digit PIN <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+        <button class="wide">Set new PIN</button>
+      </form>
+      <button type="button" id="suspend" class="wide">Suspend</button>
+    </div>
     <p class="muted" id="pinNote"></p>
     <button id="closeBoard" class="small">Done</button>
   </dialog>
@@ -119,12 +123,12 @@
     <button id="closePrefs" class="small">Done</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=11"></script>
-<script src="bank-config.js?v=11"></script>
-<script src="bank.js?v=11"></script>
-<script src="common.js?v=11"></script>
-<script src="games.js?v=11"></script>
-<script src="start.js?v=11"></script>
-<script src="tutorial.js?v=11"></script>
+<script src="vendor/jsQR.js?v=12"></script>
+<script src="bank-config.js?v=12"></script>
+<script src="bank.js?v=12"></script>
+<script src="common.js?v=12"></script>
+<script src="games.js?v=12"></script>
+<script src="start.js?v=12"></script>
+<script src="tutorial.js?v=12"></script>
 </body>
 </html>

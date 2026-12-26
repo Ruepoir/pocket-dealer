@@ -1,4 +1,4 @@
-/* "How to play": teaches Texas Hold'em from nothing. It covers the game, not the app. Shown over the game so it stays connected. */
+/* "How to play": teaches each game from nothing (poker in most detail). It covers the games, not the app. Shown over the game so it stays connected. */
 (function () {
   const svg = (h, body) => `<svg viewBox="0 0 320 ${h}" class="diagram" role="img">${body}</svg>`;
   const box = (x, y, w, h, fill, r = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
@@ -197,6 +197,116 @@
     ['Which hand wins?', quiz, []],
   ];
 
+  /* Tap an answer to one question at a time. Questions: [asked, answers, index of the right one, why]. */
+  function ask(questions) {
+    return () => {
+      const root = el('div');
+      let n = 0, right = 0;
+      function draw() {
+        if (n === questions.length) {
+          root.replaceChildren(el('p', 'say', 'You got ' + right + ' of ' + n + '.'), button('Try again', 'target', () => { n = right = 0; draw(); }));
+          return;
+        }
+        const [asked, answers, good, why] = questions[n], result = el('p', 'say', 'Tap your answer.');
+        let done = false;
+        const choices = answers.map((answer, i) => button(answer, 'choice', () => {
+          if (done) return;
+          done = true;
+          if (i === good) right++;
+          result.textContent = (i === good ? 'Correct. ' : 'Not quite. ') + why;
+          choices[good].classList.add('winner');
+          root.append(button(n === questions.length - 1 ? 'See score' : 'Next question', 'target', () => { n++; draw(); }));
+        }));
+        root.replaceChildren(el('p', 'say', asked), ...choices, result);
+      }
+      draw();
+      return root;
+    };
+  }
+  const drawing = (h, body) => svg(h, body);
+  const squares = (n, size, x0, y0, fill) => Array.from({ length: n * n }, (_, i) =>
+    box(x0 + (i % n) * size, y0 + Math.floor(i / n) * size, size, size, fill(Math.floor(i / n), i % n), 0)).join('');
+  const BACK = ['♖', '♘', '♗', '♕', '♔', '♗', '♘', '♖'];
+  const chessboard = drawing(200, squares(8, 23, 68, 6, (r, c) => (r + c) % 2 ? FELT : CREAM) +
+    BACK.map((p, c) => txt(79 + c * 23, 185, p + '&#xFE0E;', 20, (7 + c) % 2 ? '#fff' : DARK) +
+      txt(79 + c * 23, 162, '♙&#xFE0E;', 20, (6 + c) % 2 ? '#fff' : DARK)).join(''));
+  const fleet = drawing(200, squares(8, 23, 68, 6, (r, c) => (r + c) % 2 ? '#1b5f7a' : '#1f6b88') +
+    box(94, 55, 87, 17, CREAM) + box(209, 78, 17, 64, CREAM) + box(71, 147, 41, 17, CREAM) +
+    `<circle cx="126" cy="63" r="6" fill="${RED}"/><circle cx="149" cy="109" r="5" fill="#fff"/>`);
+  const table = drawing(190, [...Array(12)].map((_, i) => box(4 + i * 26, 40, 24, 30, [1, 3, 5, 7, 9, 12].includes(i + 1) ? RED : DARK, 4) + txt(16 + i * 26, 60, i + 1, 12)).join('') +
+    txt(160, 26, 'The numbers go up to 36; 0 is green', 12) +
+    [['Red', RED], ['Black', DARK], ['Odd', FELT], ['Even', FELT]].map(([name, fill], i) => box(4 + i * 79, 100, 75, 34, fill) + txt(41 + i * 79, 122, name, 13)).join('') +
+    txt(160, 162, 'Outside bets like these win the same again', 12, GOLD) + txt(160, 180, 'A single number wins 35 times your stake', 12, GOLD));
+  const track = drawing(150, ['Comet', 'Biscuit', 'Thunder'].map((name, i) => box(4, 10 + i * 44, 312, 38, '#1d5a40') +
+    txt(14, 34 + i * 44, name, 13, '#f4f1e8', 'start') + txt([250, 200, 160][i], 37 + i * 44, '♞&#xFE0E;', 28, GOLD)).join('') +
+    `<path d="M284 8 v134" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>`);
+
+  const BOOKS = {
+    poker: PAGES,
+    blackjack: [
+      ['What is blackjack?', picture_(['You: 19', 'Ts 9h'], ['Dealer: 17', 'Kd 7c']), ['You play against the dealer, not the other players.',
+        'Beat the dealer by getting closer to 21 without going over.', 'Going over 21 is called bust, and you lose at once.']],
+      ['Card values', picture_(['Worth their number', '2s 5h 9d'], ['Worth 10', 'Th Jc Qs Kd'], ['Ace: 1 or 11', 'As']),
+        ['An ace counts as 11 unless that would take you over 21. Then it counts as 1.', 'An ace and a 10-value card from the start is “blackjack”, the best hand. It usually pays one and a half times your bet.']],
+      ['Your choices', picture_(['You have 11: a good time to double', '6s 5h'], ['The dealer shows one card', 'Th']), ['Hit: take another card.', 'Stand: stop with what you have.',
+        'Double: double your bet and take exactly one more card.', 'Split: two cards of the same rank can become two hands, each with its own bet.',
+        'The dealer goes last, takes cards until reaching at least 17, then stops.', 'If you tie, you get your bet back.']],
+      ['Have a go', ask([['You have a 10 and a 9. What would you do?', ['Hit', 'Stand'], 1, '19 is strong, and only an ace or a 2 would not bust you.'],
+        ['You have a 5 and a 4. What would you do?', ['Hit', 'Stand'], 0, '9 cannot go bust with one more card.'],
+        ['What is an ace and a 6 and a 9 worth?', ['16', '26'], 0, 'The ace counts as 1, because 11 would take you over 21.']]), []],
+    ],
+    roulette: [
+      ['What is roulette?', '', ['A ball spins round a wheel and drops into a numbered pocket.', 'Before it lands, you bet chips on where it will stop.',
+        'Our wheel has the numbers 0 to 36, with one zero.']],
+      ['Where to bet', table, ['Pick a single number, or a whole group such as red, odd or 1 to 18.', 'The more numbers you cover, the more often you win and the less you get.']],
+      ['The zero', '', ['0 is green. It is not red, black, odd or even.', 'If the ball lands on 0, those outside bets all lose.', 'That zero is why the house comes out ahead over time.',
+        'No spin remembers the last one. Five reds in a row do not make black more likely.']],
+      ['Have a go', ask([['You bet 10 on red and the ball lands on a red number. What comes back?', ['20', '360'], 0, 'Your 10 back, plus 10 won.'],
+        ['After five reds in a row, is black now more likely?', ['Yes', 'No'], 1, 'Every spin is the same as the first.'],
+        ['The ball lands on 0. Does a bet on “even” win?', ['Yes', 'No'], 1, 'Zero loses every outside bet.']]), []],
+    ],
+    higher: [
+      ['What is Higher or Lower?', picture_(['This card is showing', '7h'], ['What comes next?', '2s Qd']), ['One card is face up.', 'Guess whether the next card will be higher or lower.',
+        'Guess right and you win. Guess wrong and you lose your bet.']],
+      ['The order of cards', deck, ['From lowest to highest: 2 up to 10, then jack, queen, king, ace.', 'Ace is high. Suits do not matter.']],
+      ['Playing smart', picture_(['Very likely to go higher', '3c'], ['A real gamble', '8d'], ['Very likely to go lower', 'Kc']),
+        ['Look at how many ranks are above and below the card.', 'A safe guess wins less than a risky one.']],
+      ['Have a go', ask([['The card is a 3. What is the better guess?', ['Higher', 'Lower'], 0, 'Almost every card beats a 3.'],
+        ['The card is a queen. What is the better guess?', ['Higher', 'Lower'], 1, 'Only kings and aces are higher.'],
+        ['Which counts as higher?', ['King', 'Ace'], 1, 'Ace is the top card here.']]), []],
+    ],
+    horses: [
+      ['What is horse racing?', track, ['Several horses race to the finish line.', 'Before the start, you pick one and bet chips on it.', 'This is a game for two or more people.']],
+      ['Odds', '', ['Odds say how much a horse pays if it wins.', 'A favourite is thought likely to win, so it pays less.', 'An outsider rarely wins, so it pays more.']],
+      ['The pot', '', ['In our family game, everyone’s bets go into one pot.', 'The people who picked the winner share it.', 'Once the race starts, bets cannot be changed. The horse does the rest.']],
+      ['Have a go', ask([['Which horse usually pays more if it wins?', ['The favourite', 'The outsider'], 1, 'It is less likely to win, so it pays more.'],
+        ['Can you change your bet during the race?', ['Yes', 'No'], 1, 'Bets close when the race starts.']]), []],
+    ],
+    chess: [
+      ['What is chess?', chessboard, ['Two players, white and black, take turns moving one piece.', 'White goes first.',
+        'You win by checkmate: the enemy king is attacked and cannot escape.']],
+      ['How pieces move', '', ['King: one square any way.', 'Queen: any distance, straight or diagonal.', 'Rook: any distance, straight.',
+        'Bishop: any distance, diagonally.', 'Knight: an L shape, two one way and one sideways. It can jump.',
+        'Pawn: one square forward (two on its first move), but captures diagonally.']],
+      ['Special rules', '', ['Castling: the king moves two squares towards a rook, and the rook jumps over it. Neither may have moved, and the king cannot castle out of or through check.',
+        'Promotion: a pawn reaching the far end becomes a queen, rook, bishop or knight.', 'En passant: a pawn can capture an enemy pawn that has just moved two squares past it.',
+        'Stalemate: no legal move but not in check. It is a draw.']],
+      ['Have a go', ask([['Which piece can jump over others?', ['Bishop', 'Knight'], 1, 'Only the knight jumps (apart from the rook when castling).'],
+        ['Your king is not in check, but you have no legal move. What is it?', ['A draw', 'A loss'], 0, 'That is stalemate.'],
+        ['How does a pawn capture?', ['Straight ahead', 'Diagonally forward'], 1, 'It moves straight but captures diagonally.']]), []],
+    ],
+    battleships: [
+      ['What is Battleships?', fleet, ['Each player hides a fleet of ships on their own grid.', 'You take turns calling out a square on the other grid.',
+        'The first to sink every enemy ship wins.']],
+      ['Setting up', '', ['Ships go straight across or down, never diagonally.', 'They cannot overlap or hang off the grid.',
+        'A usual fleet has ships 5, 4, 3, 3 and 2 squares long.', 'Keep your grid secret.']],
+      ['Taking a turn', '', ['Name a square, such as C5: column C, row 5.', 'A hit means part of a ship is there. A miss means water.',
+        'A ship sinks when every one of its squares is hit.', 'After a hit, try the squares next to it.']],
+      ['Have a go', ask([['You get a hit. Where do you aim next?', ['A square next to it', 'The far corner'], 0, 'The rest of the ship must be beside it.'],
+        ['Can a ship be placed diagonally?', ['Yes', 'No'], 1, 'Only across or down.']]), []],
+    ],
+  };
+
   const dialog = el('dialog', 'tutorial');
   const title = el('h2'), picture = el('div'), words = el('ul'), count = el('span', 'muted');
   const back = el('button', '', 'Back'), next = el('button', 'primary', 'Next'), close = el('button', 'small', 'Close');
@@ -204,21 +314,28 @@
   top.append(count, close); nav.append(back, next);
   dialog.append(top, title, picture, words, nav);
   document.body.append(dialog);
-  let page = 0;
+  let page = 0, pages = PAGES;
   function show(n) {
     page = n;
-    const [name, art, lines] = PAGES[n];
+    const [name, art, lines] = pages[n];
     title.textContent = name;
     if (typeof art === 'function') picture.replaceChildren(art());
     else picture.innerHTML = art || ''; // fixed diagrams written above, never user text
     words.replaceChildren(...lines.map(s => el('li', '', s)));
-    count.textContent = (n + 1) + ' of ' + PAGES.length;
+    count.textContent = (n + 1) + ' of ' + pages.length;
     back.disabled = n === 0;
-    next.textContent = n === PAGES.length - 1 ? 'Done' : 'Next';
+    next.textContent = n === pages.length - 1 ? 'Done' : 'Next';
     dialog.scrollTop = 0;
   }
   back.onclick = () => show(page - 1);
-  next.onclick = () => page === PAGES.length - 1 ? dialog.close() : show(page + 1);
+  next.onclick = () => page === pages.length - 1 ? dialog.close() : show(page + 1);
   close.onclick = () => dialog.close();
-  document.addEventListener('click', e => { if (e.target.closest('[data-help]')) { show(0); dialog.showModal(); } });
+  document.addEventListener('click', e => {
+    const from = e.target.closest('[data-help]');
+    if (!from) return;
+    const game = BOOKS[from.dataset.help] ? from.dataset.help : 'poker'; // the button at the poker table names none
+    pages = BOOKS[game];
+    dialog.dataset.game = game;
+    show(0); dialog.showModal();
+  });
 })();

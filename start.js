@@ -22,6 +22,7 @@
     $('roleName').textContent = player ? 'Player' : 'Dealer';
     $('openJoin').hidden = $('openAi').hidden = $('bank').hidden = !player;
     $('openTable').hidden = player;
+    $('openBoard').textContent = player ? 'Leaderboard' : 'Players';
     showGames(player);
     const table = store.get('pd-table') || {};
     $('resume').hidden = player || !(table.game && table.people);
@@ -39,13 +40,13 @@
       thumb.disabled = !g.ready;
       thumb.onclick = () => { $('gameName').textContent = g.name; $('gameDialog').showModal(); };
       box.append(thumb);
-      if (!g.ready) box.append(el('p', 'muted', 'Coming soon'));
-      else if (player) {
+      if (player) {
         const help = el('button', 'small', 'Tutorial');
         help.type = 'button';
-        help.dataset.help = '';
+        help.dataset.help = g.id;
         box.append(help);
       }
+      if (!g.ready) box.append(el('p', 'muted', 'Coming soon'));
       return box;
     }));
   }
@@ -123,10 +124,12 @@
     }
   }
   const cells = (...texts) => { const tr = el('tr'); tr.append(...texts.map(t => el('td', '', t))); return tr; };
-  let pinPerson = null;
+  let managed = null; // the player the dealer is editing
   $('openBoard').onclick = () => {
     const dealer = getAccount().role === 'dealer';
-    $('pinForm').hidden = $('topForm').hidden = true;
+    $('boardName').textContent = dealer ? 'Players' : 'Leaderboard';
+    $('manage').hidden = true;
+    $('pinNote').textContent = '';
     $('boardDialog').showModal();
     listBoard(dealer);
   };
@@ -134,37 +137,53 @@
     return fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
       const tr = cells(r.name, r.balance);
       if (dealer) {
+        if (r.suspended) tr.firstChild.append(el('div', 'muted', 'Suspended'));
         const b = el('button', 'small', 'Manage');
         b.type = 'button';
         b.onclick = () => {
-          pinPerson = r.id; topRef = crypto.randomUUID();
-          $('pinFor').textContent = 'New PIN for ' + r.name; $('topFor').textContent = 'Chips for ' + r.name;
+          managed = r;
+          $('managing').textContent = r.name;
+          $('suspend').textContent = r.suspended ? 'Allow back in' : 'Suspend';
           $('newPin').value = ''; $('pinNote').textContent = '';
-          $('pinForm').hidden = $('topForm').hidden = false;
+          $('manage').hidden = false;
         };
         const td = el('td'); td.append(b); tr.append(td);
       }
       return tr;
     } });
   }
-  let topRef = null; // one per gift, so pressing again after a lost reply does not give twice
-  $('topForm').onsubmit = async e => {
-    e.preventDefault();
+  /* One dealer action: run it, show the list again, then say what happened. */
+  async function act(fn, args, say) {
     try {
-      const got = await Bank.call('adjust', { p_token: getAccount().token, p_person: pinPerson, p_amount: Math.floor(Number($('topAmount').value)), p_ref: topRef });
-      topRef = crypto.randomUUID();
-      $('pinForm').hidden = $('topForm').hidden = true;
+      const got = await Bank.call(fn, Object.assign({ p_token: getAccount().token, p_person: managed.id }, args));
+      $('manage').hidden = true;
       await listBoard(true);
-      $('pinNote').textContent = got.applied ? 'Added ' + got.applied + '. They now have ' + got.balance + '.' : 'Already added.';
+      $('pinNote').textContent = say(got);
     } catch (err) { $('pinNote').textContent = err.message; }
+  }
+  // The same gift or penalty keeps its reference until it is answered, so pressing again after a lost reply counts once.
+  let pending = null;
+  function chips(sign) {
+    const amount = sign * Math.floor(Number($('topAmount').value));
+    if (!(Math.abs(amount) > 0) || (sign < 0 && !confirm('Take ' + -amount + ' chips from ' + managed.name + '?'))) return;
+    const key = managed.id + ' ' + amount;
+    if (!pending || pending.key !== key) pending = { key, ref: crypto.randomUUID() };
+    act('adjust', { p_amount: amount, p_ref: pending.ref }, got => {
+      pending = null;
+      if (!got.applied) return 'No change.';
+      return (got.applied > 0 ? 'Added ' + got.applied : 'Took ' + -got.applied) + '. They now have ' + got.balance + '.';
+    });
+  }
+  $('topForm').onsubmit = e => { e.preventDefault(); chips(1); };
+  $('penalise').onclick = () => chips(-1);
+  $('suspend').onclick = () => {
+    const on = !managed.suspended, name = managed.name;
+    if (on && !confirm('Suspend ' + name + '? They are signed out and cannot play until you allow them back.')) return;
+    act('suspend', { p_on: on }, () => name + (on ? ' is suspended.' : ' can play again.'));
   };
-  $('pinForm').onsubmit = async e => {
+  $('pinForm').onsubmit = e => {
     e.preventDefault();
-    try {
-      await Bank.call('reset_pin', { p_token: getAccount().token, p_person: pinPerson, p_pin: $('newPin').value });
-      $('pinForm').hidden = $('topForm').hidden = true;
-      $('pinNote').textContent = 'PIN changed.';
-    } catch (err) { $('pinNote').textContent = err.message; }
+    act('reset_pin', { p_pin: $('newPin').value }, () => 'PIN changed.');
   };
   $('closeBoard').onclick = () => $('boardDialog').close();
   $('openHistory').onclick = () => {
