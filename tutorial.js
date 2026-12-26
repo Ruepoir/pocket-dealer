@@ -1,32 +1,10 @@
-/* "How to play": a paged guide with diagrams, for players, shown over the game so it stays connected. */
+/* "How to play": teaches Texas Hold'em from nothing. It covers the game, not the app. Shown over the game so it stays connected. */
 (function () {
   const svg = (h, body) => `<svg viewBox="0 0 320 ${h}" class="diagram" role="img">${body}</svg>`;
   const box = (x, y, w, h, fill, r = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
   const txt = (x, y, s, size = 12, fill = '#f4f1e8', anchor = 'middle') =>
     `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${s}</text>`;
   const GOLD = '#f2c14e', CREAM = '#e9e5d8', RED = '#c4533f', DARK = '#17231d', FELT = '#12623f';
-  const phone = (x, y, label) => box(x, y, 46, 72, CREAM) + box(x + 4, y + 6, 38, 56, FELT, 4) + txt(x + 23, y + 88, label);
-  const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${GOLD}" stroke-width="2" stroke-dasharray="5 4"/>`;
-
-  const setup = svg(290,
-    line(160, 130, 45, 60) + line(160, 130, 275, 60) + line(160, 130, 45, 210) + line(160, 130, 275, 210) +
-    box(95, 90, 130, 88, CREAM, 10) + box(101, 96, 118, 76, FELT, 6) + txt(160, 130, 'iPad', 18) + txt(160, 150, 'dealer and table') +
-    phone(22, 20, 'Player 1') + phone(252, 20, 'Player 2') + phone(22, 176, 'Player 3') + phone(252, 176, 'Player 4'));
-
-  const note = (y, s) => `<line x1="178" y1="${y}" x2="194" y2="${y}" stroke="${GOLD}" stroke-width="2"/>` + txt(198, y + 4, s, 12, '#f4f1e8', 'start');
-  const mini = (x, y, w, h) => box(x, y, w, h, CREAM, 4);
-  const phoneScreen = svg(330,
-    box(10, 4, 168, 322, DARK, 20) + box(18, 14, 152, 302, FELT, 12) +
-    txt(30, 34, 'Your name', 11, '#f4f1e8', 'start') + txt(158, 34, 'chips', 11, GOLD, 'end') +
-    txt(94, 58, 'Your turn', 13) + [0, 1, 2, 3, 4].map(i => mini(43 + i * 21, 68, 17, 25)).join('') +
-    mini(54, 112, 36, 52) + mini(98, 112, 36, 52) +
-    box(28, 174, 132, 26, CREAM) + txt(94, 191, 'Hold to see', 11, DARK) +
-    box(30, 218, 128, 5, CREAM, 2) + `<circle cx="70" cy="220" r="9" fill="${GOLD}"/>` +
-    box(28, 244, 40, 28, RED) + txt(48, 262, 'Fold', 11) + box(74, 244, 40, 28, CREAM) + txt(94, 262, 'Call', 11, DARK) +
-    box(120, 244, 40, 28, GOLD) + txt(140, 262, 'Raise', 11, DARK) +
-    note(30, 'Your chips') + note(80, 'Shared cards') + note(138, 'Your two cards') + note(187, 'Peek at them') +
-    note(220, 'Bet size') + note(258, 'Your move'));
-
   const step = (y, n, title, detail, cards) => box(4, y, 312, 46, '#1d5a40') +
     `<circle cx="24" cy="${y + 23}" r="11" fill="${GOLD}"/>` + txt(24, y + 27, n, 12, DARK) +
     txt(44, y + 20, title, 13, '#f4f1e8', 'start') + txt(44, y + 36, detail, 11, '#c9d6cd', 'start') +
@@ -44,19 +22,40 @@
     move(94, CREAM, DARK, 'Call', 'Match the current bet') + move(140, GOLD, DARK, 'Raise', 'Bet more than others') +
     move(186, '#8d2438', '#fff', 'All in', 'Bet every chip you have'));
 
-  const HANDS = [['Royal flush', 'As Ks Qs Js Ts'], ['Straight flush', '9h 8h 7h 6h 5h'], ['Four of a kind', 'Qs Qh Qd Qc 4s'],
-    ['Full house', 'Ks Kh Kd 7c 7s'], ['Flush', 'Ad Jd 8d 6d 2d'], ['Straight', 'Ts 9h 8d 7c 6s'],
-    ['Three of a kind', '8s 8h 8d Kc 3s'], ['Two pair', 'Js Jh 4d 4c As'], ['One pair', 'Ts Th Ad 7c 2s'], ['High card', 'Ah Jd 8c 6s 2h']];
+  const HANDS = [['Royal flush', 'As Ks Qs Js Ts', '10 up to ace, all one suit'], ['Straight flush', '9h 8h 7h 6h 5h', 'Five in a row, all one suit'],
+    ['Four of a kind', 'Qs Qh Qd Qc 4s', 'Four cards of one rank'], ['Full house', 'Ks Kh Kd 7c 7s', 'Three of one rank and two of another'],
+    ['Flush', 'Ad Jd 8d 6d 2d', 'Five of one suit, in any order'], ['Straight', 'Ts 9h 8d 7c 6s', 'Five in a row, suits mixed'],
+    ['Three of a kind', '8s 8h 8d Kc 3s', 'Three cards of one rank'], ['Two pair', 'Js Jh 4d 4c As', 'Two different pairs'],
+    ['One pair', 'Ts Th Ad 7c 2s', 'Two cards of one rank'], ['High card', 'Ah Jd 8c 6s 2h', 'None of the above']];
   function rankings() {
     const list = el('ol', 'ranks');
-    for (const [name, cards] of HANDS) {
+    for (const [name, cards, what] of HANDS) {
       const row = el('li'), shown = el('div', 'cards tiny-cards');
       shown.append(...cards.split(' ').map(c => cardEl(c)));
-      row.append(el('span', '', name), shown);
+      row.append(el('span', '', name), shown, el('div', 'muted', what));
       list.append(row);
     }
     return list;
   }
+
+  /* A labelled group of cards, used by the explaining diagrams. */
+  function group(label, codes, size = 'small-cards') {
+    const g = el('div', 'group'), row = el('div', 'cards ' + size);
+    row.append(...codes.split(' ').map(c => cardEl(c)));
+    g.append(row, el('div', 'muted', label));
+    return g;
+  }
+  const picture_ = (...parts) => () => { const d = el('div', 'groups'); d.append(...parts.map(a => group(...a))); return d; };
+  const idea = picture_(['Your two cards: only you see these', 'As Ks'], ['Five table cards: everyone shares these', 'Ah 7d Ac 9s 2d'],
+    ['Your best five: three aces', 'As Ah Ac Ks 9s']);
+  const deck = picture_(['Lowest', '2s 3h 4d 5c 6s'], ['Higher', '7h 8d 9c Ts'], ['Highest: jack, queen, king, ace', 'Jh Qd Kc As'],
+    ['The four suits: spades, hearts, diamonds, clubs', '7s 7h 7d 7c']);
+  const stages = () => {
+    const d = el('div', 'groups'), row = el('div', 'board-parts');
+    row.append(group('Flop', 'Ah 7d 2c', 'tiny-cards'), group('Turn', '9s', 'tiny-cards'), group('River', 'Kd', 'tiny-cards'));
+    d.append(row);
+    return d;
+  };
 
   const cardsRow = (codes, cls) => { const r = el('div', 'cards ' + cls); r.append(...codes.map(c => cardEl(c))); return r; };
   const button = (label, cls, onclick) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = onclick; return b; };
@@ -67,11 +66,11 @@
     const BOARD = ['Ah', '7d', '2c', '9s', 'Kd'], MINE = ['As', 'Ks'], HERS = ['Qh', 'Ac'];
     let step = 0, chips = 995, pot = 15, bet = 40, seen = false;
     const STEPS = [
-      { shown: 0, say: 'You have been dealt two cards. Press and hold the button to look at them.' },
-      { shown: 0, say: 'Ace and king: a strong start. Rosa has put in 10 and you have put in 5. Tap Call to match her.', go: 'Call', pay: 5, adds: 5 },
-      { shown: 3, say: 'The flop. You have a pair of aces. Rosa checks, so nothing to pay. Tap Check.', go: 'Check' },
-      { shown: 4, say: 'The turn. Your pair is still good. Drag the slider to choose a bet, then tap Bet.', go: 'Bet', slider: true },
-      { shown: 5, say: 'The river gives you two pair. Rosa calls your bet and bets 50 more. You could Fold, but your hand is strong: tap Call.', go: 'Call', pay: 50, adds: 100 },
+      { shown: 0, say: 'You and Rosa have two private cards each. Press and hold the button to look at yours.' },
+      { shown: 0, say: 'Ace and king is a strong start. Before the deal, you had to put in 5 and Rosa 10. To stay in, you must match her: tap Call to pay 5 more.', go: 'Call', pay: 5, adds: 5 },
+      { shown: 3, say: 'This is the flop: the first three table cards, turned over together. Your ace and the table ace make a pair. Rosa checks, meaning she bets nothing. Tap Check to do the same.', go: 'Check' },
+      { shown: 4, say: 'This is the turn: the fourth table card. Rosa checks again. Your pair is still good, so choose an amount and bet. She has to match it or give up.', go: 'Bet', slider: true },
+      { shown: 5, say: 'Rosa called. This is the river: the fifth and last table card. A king, so you now have two pairs. Rosa bets 50. Tap Call to match it.', go: 'Call', pay: 50, adds: 100 },
       { shown: 5, say: '', end: true },
     ];
     function draw(note) {
@@ -80,8 +79,9 @@
       board.append(...[0, 1, 2, 3, 4].map(i => cardEl(i < s.shown ? BOARD[i] : null)));
       const mine = el('div', 'cards small-cards');
       mine.append(...MINE.map(c => step > 0 || seen ? cardEl(c) : cardEl(null, true)));
+      const hers = s.end ? [group('Rosa had one pair of aces', HERS.join(' '))] : [];
       const say = el('p', 'say', note || (s.end
-        ? 'Showdown. Your two pair, aces and kings, beats her pair of aces. You win ' + (pot) + ' chips.'
+        ? 'This is the showdown: both show their cards. Your two pairs, aces and kings, beat her one pair. You win the pot of ' + pot + ' chips.'
         : s.say));
       const controls = el('div', 'row');
       if (step === 0) {
@@ -113,7 +113,7 @@
           controls.prepend(range);
         }
       }
-      root.replaceChildren(board, el('div', 'muted', 'Pot ' + pot), mine, el('div', 'muted', 'Your chips ' + chips), say, controls);
+      root.replaceChildren(...hers, board, el('div', 'muted', 'Pot ' + pot), mine, el('div', 'muted', 'Your chips ' + chips), say, controls);
     }
     draw();
     return root;
@@ -124,7 +124,7 @@
     const root = el('div'), names = ['Rosa', 'Theo', 'Mina', 'You'];
     let dealer = 0;
     const draw = () => {
-      const at = [[160, 26], [280, 135], [160, 222], [40, 135]];
+      const at = [[160, 26], [268, 135], [160, 222], [52, 135]];
       const roles = [['D', 'Dealer', '#fbfaf6'], ['SB', 'Small blind', GOLD], ['BB', 'Big blind', GOLD], ['1st', 'Acts first', CREAM]];
       const picture = el('div');
       picture.innerHTML = svg(290, `<ellipse cx="160" cy="135" rx="105" ry="62" fill="${FELT}" stroke="#5b3a22" stroke-width="10"/>` +
@@ -170,19 +170,26 @@
   }
 
   const PAGES = [
-    ['Set up the table', setup, ['On the iPad, open Pocket Dealer, choose Dealer and enter a name. Put it where everyone can see.',
-      'Each player taps Join lobby on their home screen, then scans the QR code or types the table code.',
-      'Choose starting chips and blinds, then tap Deal. You need at least two players.']],
-    ['Your phone', phoneScreen, ['Hold the button to see your cards, and let go to hide them.',
-      'The move buttons only appear on your turn.', 'Your chips are saved against your name, so use the same one next time.']],
-    ['A hand, step by step', flow, ['There is a round of betting after steps 1 to 4.',
-      'Use any five of your two cards and the five shared ones. If everyone else folds, you win without showing.']],
-    ['Dealer and blinds', dealerDemo, ['The two players after the dealer put in forced bets, called blinds.',
-      'After the flop, the first player still in after the dealer acts first.',
-      'With two players, the dealer is the small blind and acts first before the flop only.',
-      'The dealer moves on one place each hand. The iPad does all of this for you.']],
-    ['Your moves', moves, ['Drag the slider, or tap Min, Pot or All in, to set the size of a bet or raise.']],
-    ['Winning hands', rankings, ['Best at the top. Equal hands are settled by the higher cards, or split the pot.']],
+    ['What is poker?', idea, ['This is Texas Hold’em, the most popular kind of poker.',
+      'You want to win the chips that players bet. All those chips together are called the pot.',
+      'You win it by having the best five cards at the end, or by betting so that everyone else gives up.',
+      'You make your five from your two cards and the five on the table. Use any five of the seven.']],
+    ['The cards', deck, ['A card has a rank (its number or letter) and a suit (its symbol). J is jack, Q is queen, K is king, A is ace.',
+      'Ace is the highest. It can also count as 1 in A, 2, 3, 4, 5.', 'No suit is better than another.']],
+    ['A hand, step by step', flow, ['One round from dealing to winning is also called a hand.',
+      'After each of steps 1 to 4, players take turns to bet. That is a betting round.']],
+    ['Flop, turn and river', stages, ['These are the names for the table cards, which are placed face up.',
+      'The flop is the first three, shown together.', 'The turn is the fourth card.', 'The river is the fifth and last card.',
+      'Each one can change who is winning, so there is a new betting round after each.']],
+    ['Dealer and blinds', dealerDemo, ['A marker called the dealer button shows whose turn it is to be the dealer. It moves one place every hand.',
+      'Before any cards are seen, the two players after the button must put chips in. These forced bets are the small blind and the big blind.',
+      'Before the flop, the player after the big blind goes first. After that, the first player after the button goes first.',
+      'With only two players, the one with the button pays the small blind and goes first before the flop only.']],
+    ['Your choices', moves, ['On your turn you pick one of these.', 'If someone has bet, you cannot check: call, raise or fold.',
+      'A betting round ends when everyone still in has put in the same amount.',
+      'If you are all in, you can only win as much from each player as you put in yourself.']],
+    ['Winning hands', rankings, ['Best at the top. A hand higher on the list always beats one lower down.',
+      'If two players have the same kind, the higher cards win. If they match exactly, the pot is shared.']],
     ['Practice hand', practice, []],
     ['Which hand wins?', quiz, []],
   ];

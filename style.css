@@ -189,3 +189,7 @@ a { color: inherit; opacity: .7; font-size: 14px; }
   #seats { margin-top: 6px; }
   .seat .give { margin-top: 2px; }
 }
+
+.groups .group { margin-bottom: 10px; }
+.board-parts { display: flex; gap: 14px; justify-content: center; }
+.ranks li .muted { min-height: 0; margin-bottom: 4px; }
