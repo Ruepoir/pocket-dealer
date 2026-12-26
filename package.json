@@ -1,0 +1,13 @@
+{
+  "name": "emerald-table",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "peer": "^1.0.2",
+    "playwright": "^1.66.1"
+  }
+}
