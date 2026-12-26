@@ -71,7 +71,10 @@ Multiplayer means two or more people. Maybe later: trivia with wagers. Not wante
   "Reset scores" go.
 
 ## Screens
-- Home: your balance, today's solo winnings against the cap, and a card per game.
+- Home: a list of games, each with its own thumbnail and a Tutorial button below it. Your balance and today's solo
+  winnings against the cap sit above the list.
+- Tutorials: every game has one, teaching the game itself to someone who has never played. Players get them; the
+  dealer does not.
 - History: every change to your balance, with when and why.
 - Leaderboard: the family's balances.
 - Dealer home: open the poker table, manage people.
