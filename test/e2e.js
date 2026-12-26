@@ -200,13 +200,14 @@ async function tableChecks({ open, signIn, text, bank, home, padSize }) {
   await pad.goto(home);
   const practiceRoom = await newLobby(3);
   assert.equal(practiceRoom, room);
-  await text(pad, '#practice', "Practice: chips don't count");
+  await text(pad, '#practice', "Against AI");
   for (const p of phones) await p.close();
   const was = await balance('Cara');
   const again = await phone('Cara');
   await until('four seats', async () => await pad.locator('.seat').count() === 4);
   await deal(); await foldOut([again]);
-  assert.equal(await balance('Cara'), was);
+  const net = async () => (await q("select coalesce(sum(delta), 0)::int as n from ledger l join people p on p.id = l.person where p.name = 'Cara' and reason = 'Poker (solo)'"))[0].n;
+  await until('the AI hand in the bank', async () => await balance('Cara') === was + await net() && await text(pad, '#bankNote', ''));
   assert.equal(await lines('Poker'), 10);
   await again.close(); await pad.close();
 }
@@ -460,6 +461,19 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   await p.waitForSelector('#fold:visible', { timeout: 20000 });
   await p.click('#fold');
   await until('solo poker hand', async () => await rounds('poker') === 1, 40000);
+  await bank.db.sql("update people set won = 500, won_day = (now() at time zone 'Europe/London')::date where name = 'Sola'");
+  const kept = await balance();
+  await p.goto(home + 'play.html?solo=3');
+  await text(p, '#chips', '1000 chips');
+  await text(p, '#dealerName', "chips don't count");
+  await p.goto(home + 'game.html?g=roulette');
+  await text(p, '#who', 'practice chips');
+  await text(p, '#chips', '1000 chips');
+  await p.click('#stage .outside .cell.red');
+  await p.click('#stage button:has-text("Spin (")');
+  await p.locator('.ball').waitFor();
+  assert.equal(await balance(), kept);
+  await bank.db.sql("update people set won = 0 where name = 'Sola'");
   const lost = (await bank.db.sql("select coalesce(sum(payout - stake), 0)::int d from rounds r join people q on q.id = r.person where q.name = 'Sola'"))[0].d;
   assert.equal(await balance(), 1000 + lost);
 }

@@ -97,7 +97,7 @@
     if (!solo) store.set('pd-last', { room });
     else $('dealerName').textContent = 'Against AI';
     if (msg.banked === false) $('dealerName').textContent += ' · chips don\'t count';
-    offerChips(msg.banked, mine);
+    if (!solo) offerChips(msg.banked, mine);
     $('waiting').hidden = true; $('game').hidden = false;
     askAboutHints();
     render();
@@ -202,6 +202,9 @@
     const { min, max, bet } = limits();
     $('pickSum').replaceChildren(el('strong', '', String(picked)),
       el('span', 'muted', picked < min && picked < max ? ' put in at least ' + min : ' chips going in'));
+    // Where bets are limited, the most you can put in is not all you have.
+    const capped = view.you.options.maxTo < myself().bet + myself().chips;
+    $('allBtn').textContent = capped ? 'Max' : 'All in';
     $('pickChips').replaceChildren(...DENOMS.map(v => {
       const b = el('button', 'pick');
       b.type = 'button'; b.disabled = picked + v > max; b.setAttribute('aria-label', 'Add ' + v);
@@ -211,7 +214,7 @@
     }));
     const ok = picked > 0 && (picked >= min || picked === max);
     $('confirmPick').disabled = !ok;
-    $('confirmPick').textContent = !ok ? 'Put in chips' : picked === max ? 'All in ' + picked
+    $('confirmPick').textContent = !ok ? 'Put in chips' : picked === max && !capped ? 'All in ' + picked
       : (view.currentBet ? 'Raise to ' : 'Bet ') + (bet + picked);
   }
 

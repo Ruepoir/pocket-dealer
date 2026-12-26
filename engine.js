@@ -238,7 +238,7 @@
     const p = bySeat(g, seat);
     if (!p || !betting(g) || g.turnSeat !== seat) return null;
     const toCall = Math.min(g.currentBet - p.bet, p.chips);
-    const max = p.bet + p.chips;
+    const max = g.settings.maxBet ? Math.min(p.bet + p.chips, g.settings.maxBet) : p.bet + p.chips;
     const reopened = p.actedAt === null || g.currentBet - p.actedAt >= g.minRaise;
     const canRaise = reopened && max > g.currentBet && actionable(g).length > 1;
     return { toCall, canCheck: toCall === 0, canRaise,

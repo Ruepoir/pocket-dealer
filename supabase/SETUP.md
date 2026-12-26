@@ -2,7 +2,7 @@
 
 1. At https://supabase.com make a free account and a new project. Pick a database password and keep it to yourself;
    the app never needs it.
-2. In the project open **SQL Editor**, paste all of `supabase/schema.sql` and press **Run**. Then do the same with `supabase/002-suspend.sql` and `supabase/003-games.sql`.
+2. In the project open **SQL Editor**, paste all of `supabase/schema.sql` and press **Run**. Then do the same with `supabase/002-suspend.sql`, `supabase/003-games.sql` and `supabase/004-ai-poker.sql`.
 3. In a new query, run this with your own values. The house code is what the family types to sign in, and the PIN
    must be 4 digits. Keep the house code to 12 characters and the name to 16, and pick a code
    that is hard to guess:

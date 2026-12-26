@@ -121,3 +121,23 @@ test('house games may create chips at a table, others must balance', async () =>
   assert.equal((await settle(2, 'roulette', 50)).stacks[a], 1050);
   assert.equal((await f.db.sql("select reason from ledger order by id desc limit 1"))[0].reason, 'Roulette');
 });
+
+test('poker against AI counts as solo: wins stop at the cap, then nothing moves', async () => {
+  const f = await family(), cap = await f.cap();
+  const table = (await f.db.rpc('open_table', { p_token: f.dealer, p_table: null })).table;
+  const sit = async () => f.db.rpc('sit', { p_token: f.dealer, p_table: table, p_ticket: (await f.db.rpc('ticket', { p_token: f.asha })).ticket });
+  const seat = await sit(), a = seat.person;
+  assert.equal(seat.capped, false);
+  const hand = (n, delta) => f.db.rpc('settle', { p_token: f.dealer, p_table: table, p_hand: n, p_deltas: [{ person: a, delta }], p_game: 'poker_ai' });
+  assert.equal((await hand(1, -30)).stacks[a], 970);
+  let r = await hand(2, cap - 10);
+  assert.deepEqual([r.stacks[a], r.capped], [960 + cap, []]);
+  r = await hand(3, 50);
+  assert.deepEqual([r.stacks[a], r.capped], [970 + cap, [a]], 'trimmed to the cap');
+  r = await hand(4, -40);
+  assert.deepEqual([r.stacks[a], await f.bal()], [970 + cap, 970 + cap], 'practice from here');
+  assert.equal((await sit()).capped, true);
+  await f.db.sql('delete from seats');
+  assert.equal((await f.start(5)).error, 'cap_reached', 'the same daily cap as the other solo games');
+  assert.equal((await f.db.sql("select reason from ledger order by id desc limit 1"))[0].reason, 'Poker (solo)');
+});

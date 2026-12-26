@@ -22,7 +22,8 @@
   } catch (e) { /* private mode */ }
   /* What the bank still has to hear from this table. Saved with the game, so a reload loses none of it. */
   let lobby = saved.table || null; // the bank's id for this lobby
-  let practice = !!saved.practice; // computer players: nothing goes to the bank
+  let ai = !!saved.ai; // computer players: solo rules, small bets, the daily cap
+  const free = saved.free || {}; // bank person -> past today's cap, playing with practice chips
   let people = saved.people || {}; // player id -> bank person
   const plates = saved.plates || {}; // player id -> nameplate from the shop
   let rigged = null; // the seat the dealer has chosen to favour next hand
@@ -33,11 +34,16 @@
   if (setup) {
     game = Poker.createGame(); // same table code, a fresh lobby
     for (const k of ['sb', 'bb', 'blindsEvery', 'timer', 'hints', 'showChips']) game.settings[k] = setup[k];
-    practice = setup.bots > 0;
+    ai = setup.bots > 0;
+    for (const k of Object.keys(free)) delete free[k];
     lobby = null; people = {}; gone = []; recorded = 0;
   }
+  const TABLE = 200, PRACTICE = 1000; // against AI: the most on the table, and the practice stack
   game.settings.startChips = 1000;
-  game.settings.topUp = practice; // practice chips refill themselves
+  game.settings.topUp = false;
+  const lock = () => Object.assign(game.settings, ai ? { sb: 5, bb: 10, blindsEvery: 0, maxBet: 50 } : { maxBet: 0 });
+  lock();
+  const chipsFor = stack => ai ? Math.min(stack, TABLE) : stack;
   let clockKey = '', deadline = 0;
   const conns = new Map(); // player id -> open connection
   const seen = new Map(); // player id -> time last heard from
@@ -45,11 +51,11 @@
   let shown = '';
   let peer, selected = null;
 
-  const save = () => store.set('pd-table', { room, game, table: lobby, practice, people, unsaved, waiting: dues, gone, recorded, plates });
+  const save = () => store.set('pd-table', { room, game, table: lobby, ai, free, people, unsaved, waiting: dues, gone, recorded, plates });
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
-    if (conn && conn.open && p) conn.send({ type: 'state', dealer, banked: !practice, view: Poker.view(game, p.seat), left: game.turnSeat === p.seat ? secondsLeft() : 0 });
+    if (conn && conn.open && p) conn.send({ type: 'state', dealer, banked: !free[people[id]], view: Poker.view(game, p.seat), left: game.turnSeat === p.seat ? secondsLeft() : 0 });
   }
   let botTimer = null;
   function refresh() { record(); departures(); save(); armClock(); render(); conns.forEach((c, id) => send(id)); }
@@ -60,10 +66,10 @@
   const inPlay = p => !!p && Poker.betting(game) && p.inHand;
   /* Each finished hand is noted once, before anything else can change who sat where. */
   function record() {
-    if (practice || game.phase !== 'showdown' || recorded === game.handNo || !game.deltas) return;
+    if (game.phase !== 'showdown' || recorded === game.handNo || !game.deltas) return;
     recorded = game.handNo;
-    const deltas = game.deltas.filter(d => people[d.id]).map(d => ({ person: people[d.id], delta: d.delta }));
-    if (deltas.length) unsaved.push({ table: lobby, hand: game.handNo, deltas });
+    const deltas = game.deltas.filter(d => people[d.id] && !free[people[d.id]]).map(d => ({ person: people[d.id], delta: d.delta }));
+    if (deltas.length) unsaved.push({ table: lobby, hand: game.handNo, deltas, game: ai ? 'poker_ai' : 'poker' });
   }
   function departures() {
     for (const [id, person] of Object.entries(people)) {
@@ -72,7 +78,7 @@
       if (!Object.values(people).includes(person)) gone.push(person);
     }
   }
-  let line = Promise.resolve(), queued = false, retryTimer = null, bankOpen = practice, bankNote = '';
+  let line = Promise.resolve(), queued = false, retryTimer = null, bankOpen = false, bankNote = '';
   const inLine = job => (line = line.then(job, job));
   const ask = async (fn, args) => {
     try { return await Bank.call(fn, Object.assign({ p_token: account.token }, args)); }
@@ -81,7 +87,14 @@
   /* Sets the chips on the table to what the bank says, unless that player is mid-hand. */
   function align(person, stack) {
     const p = seatOf(person);
-    if (p && typeof stack === 'number' && !inPlay(p)) Poker.buyIn(game, p.seat, stack);
+    if (p && typeof stack === 'number' && !inPlay(p) && !free[person]) Poker.buyIn(game, p.seat, chipsFor(stack));
+  }
+  /* Past today's limit: a fresh practice stack, and the bank hears no more about their hands. */
+  function practise(person) {
+    if (free[person]) return;
+    free[person] = true;
+    const p = seatOf(person);
+    if (p && !inPlay(p)) Poker.buyIn(game, p.seat, PRACTICE);
   }
   /* After a refused hand the bank is right: take its chips, and reseat anyone whose seat it no longer has. */
   function putRight(stacks) {
@@ -109,11 +122,11 @@
     while (unsaved.length) {
       const hand = unsaved[0];
       try {
-        const r = await ask('settle', { p_table: hand.table, p_hand: hand.hand, p_deltas: hand.deltas });
+        const r = await ask('settle', { p_table: hand.table, p_hand: hand.hand, p_deltas: hand.deltas, p_game: hand.game || 'poker' });
         unsaved.shift();
         bankNote = '';
         if (!unsaved.length && hand.table === lobby) for (const [person, stack] of Object.entries(r.stacks)) align(person, stack);
-        if (hand.table === lobby) drop(r.suspended);
+        if (hand.table === lobby) { drop(r.suspended); for (const person of r.capped || []) practise(person); }
       } catch (e) {
         if (e.code === 'offline' || e.code === 'not_signed_in') throw e; // it waits
         unsaved.shift(); // refused for good: retrying would only block the table
@@ -122,7 +135,6 @@
       }
       refresh();
     }
-    if (practice) return;
     if (!bankOpen) {
       const r = await ask('open_table', { p_table: lobby });
       lobby = r.table; bankOpen = true;
@@ -215,7 +227,7 @@
       try {
         if (String(msg.name).trim().toLowerCase() === dealer.toLowerCase()) throw new Error('That is the dealer’s name. Pick another.');
         const already = game.players.find(p => p.id === msg.id);
-        if (practice || already && people[msg.id]) {
+        if (already && people[msg.id] && (ai && free[people[msg.id]])) {
           // A different device taking over a name is only allowed once the old one has gone quiet.
           id = Poker.addPlayer(game, msg.id, msg.name, here).id;
         } else {
@@ -228,7 +240,14 @@
             for (const [old, person] of Object.entries(people)) if (person === r.person && old !== p.id) delete people[old];
             people[p.id] = r.person;
             plates[p.id] = r.plate || null;
-            if (!inPlay(p)) Poker.buyIn(game, p.seat, r.stack);
+            if (ai && r.capped) {
+              const fresh = !free[r.person] || !(already && already.seat === p.seat);
+              free[r.person] = true;
+              if (fresh && !inPlay(p)) Poker.buyIn(game, p.seat, PRACTICE);
+            } else {
+              delete free[r.person];
+              if (!inPlay(p)) Poker.buyIn(game, p.seat, chipsFor(r.stack));
+            }
             id = p.id;
           });
         }
@@ -250,7 +269,7 @@
         seen.set(id, Date.now());
         if (msg.type === 'ping') return conn.send({ type: 'pong' });
         if (msg.type === 'act') Poker.act(game, p.seat, msg.action, msg.amount);
-        else if (msg.type === 'rebuy' && !practice && !inPlay(p)) {
+        else if (msg.type === 'rebuy' && !free[people[id]] && !inPlay(p)) {
           await inLine(async () => {
             const r = await sitDown(msg, true);
             if (r.person === people[id]) align(r.person, r.stack);
@@ -341,14 +360,14 @@
     $('potChips').replaceChildren(...(chipsOn && potOpen && potValue ? [chipStacks(potValue)] : []));
     $('felt').classList.toggle('chips-on', chipsOn);
     const turn = v.players.find(p => p.seat === v.turnSeat);
-    const ready = v.players.filter(p => !p.sitOut && !p.skip && (p.chips > 0 || practice)).length;
+    const ready = v.players.filter(p => !p.sitOut && !p.skip && p.chips > 0).length;
     $('message').textContent = turn ? turn.name + "'s turn"
       : v.results ? v.results.map(r => r.name + ' wins ' + r.amount + (r.hand ? ' with ' + r.hand.toLowerCase() : '')).join(' · ')
       : ready < 2 ? (v.players.length < 2 ? 'Waiting for at least 2 players' : 'Not enough players: top someone up or bring them back in') : 'Ready when you are';
     $('deal').hidden = playing;
-    $('deal').disabled = ready < 2 || !!(!practice && !playing && outstanding());
-    $('practice').hidden = !practice;
-    $('bankNote').textContent = bankNote || (!practice && !playing && unsaved.length ? 'Saving the hand…' : '');
+    $('deal').disabled = ready < 2 || !!(!playing && outstanding());
+    $('practice').hidden = !ai;
+    $('bankNote').textContent = bankNote || (!playing && unsaved.length ? 'Saving the hand…' : '');
     $('deal').textContent = v.handNo ? 'Deal next hand' : 'Deal';
     $('join').classList.toggle('compact', v.handNo > 0);
     for (const [field, k] of [['setupSb', 'sb'], ['setupBb', 'bb']])
@@ -376,7 +395,7 @@
       seat.append(front);
       seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : p.sitOut ? 'Sitting out' : p.skip && !p.inHand ? 'Misses ' + p.skip + ' more' : [p.last, p.bet || ''].join(' ').trim()));
-      const owed = practice ? p.pending : dues.filter(w => w.person === people[id]).reduce((s, w) => s + w.amount, 0);
+      const owed = free[people[id]] ? p.pending : dues.filter(w => w.person === people[id]).reduce((s, w) => s + w.amount, 0);
       if (owed) seat.append(el('div', 'muted', (owed > 0 ? '+' : '') + owed + ' after this hand'));
       seat.append(el('div', 'give', 'Manage'));
       seat.onclick = () => openSeat(p.seat);
@@ -429,7 +448,7 @@
     else if (what === 'chips' || what === 'fine') {
       const amount = Math.floor(Math.min(1000000, Number($('giveAmount').value))), p = game.players.find(x => x.seat === selected);
       if (!p || !(amount > 0)) return;
-      if (practice) (what === 'chips' ? Poker.addChips : Poker.takeChips)(game, selected, amount);
+      if (free[people[p.id]] || Bot.isBot(p.id)) (what === 'chips' ? Poker.addChips : Poker.takeChips)(game, selected, amount);
       else if (people[p.id]) dues.push({ person: people[p.id], amount: what === 'chips' ? amount : -amount, ref: crypto.randomUUID() });
     }
     else if (what === 'sit') { const p = game.players.find(x => x.seat === selected); if (p) Poker.sitOut(game, selected, !(p.sitOut || p.skip)); }
@@ -453,6 +472,7 @@
     const num = (value, k, min) => Math.max(min, Math.floor(Number(value)) || game.settings[k]);
     const sb = num(small, 'sb', 1);
     game.settings.sb = sb; game.settings.bb = num(big, 'bb', sb);
+    lock();
   }
   for (const field of ['setupSb', 'setupBb']) $(field).addEventListener('change', () => {
     applySettings($('setupSb').value, $('setupBb').value);
@@ -470,6 +490,7 @@
     if (what !== 'save') return;
     applySettings($('sb').value, $('bb').value);
     for (const k of ['timer', 'blindsEvery']) game.settings[k] = Number($(k).value);
+    lock();
     for (const k of ['hints', 'showChips']) game.settings[k] = $(k).checked;
     clockKey = '';
     update();
@@ -484,7 +505,9 @@
     $('scores').showModal();
   };
 
-  $('deal').onclick = () => { try { Bot.rebuy(game); Poker.startHand(game, RIGGING && rigged !== null ? Poker.riggedDeck(game, rigged) : undefined); rigged = null; } catch (e) { $('message').textContent = e.message; return; } update(); };
+  $('deal').onclick = () => { try {
+    Bot.rebuy(game);
+    for (const p of game.players) if (free[people[p.id]] && p.chips < game.settings.bb) Poker.buyIn(game, p.seat, PRACTICE); Poker.startHand(game, RIGGING && rigged !== null ? Poker.riggedDeck(game, rigged) : undefined); rigged = null; } catch (e) { $('message').textContent = e.message; return; } update(); };
 
   const presence = () => game.players.map(p => here(p.id) ? 1 : 0).join('');
   setInterval(() => { if (presence() !== shown) render(); }, 2000);

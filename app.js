@@ -45,7 +45,13 @@
   /* ---- On your own: stakes and winnings go through the bank ---- */
   function playSolo() {
     const max = 25, state = rules.create({ max, solo: true });
-    let round = null, busy = false, today = null;
+    let round = null, busy = false, today = null, free = false;
+    const PRACTICE = 1000; // past today's limit: fresh each visit, never saved
+    function practise() {
+      if (!today || today.won < today.cap) return;
+      if (!free) { free = true; state.players[0].chips = PRACTICE; }
+      $('who').textContent = 'Daily limit reached: practice chips, nothing counts';
+    }
     const owed = () => store.get('pd-pay'); // winnings the bank has not heard about yet
     const show = () => { view = Object.assign(rules.view(state, 'me'), { solo: true }); render(send); };
     const sync = r => {
@@ -61,7 +67,7 @@
         const r = await ask('solo_pay', { p_round: due.round, p_payout: due.payout });
         store.set('pd-pay', null);
         sync(r);
-        if (r.trimmed) note('You reached today’s winnings cap, so that win was trimmed. Solo games reopen tomorrow.');
+        if (r.trimmed) note('You reached today’s winnings cap, so that win was trimmed.');
       } catch (e) { if (e.code !== 'offline') store.set('pd-pay', null); throw e; }
     }
     const stakeNow = (amount, ref) => ask('solo_start', { p_game: id, p_stake: amount, p_round: round, p_ref: ref });
@@ -70,13 +76,14 @@
       if (busy) return;
       busy = true; note('');
       try {
-        await settleUp();
+        if (!free) await settleUp();
         const me = state.players[0];
         let cost = 0, fresh = false;
         if (msg.type === 'deal') { cost = msg.amount; fresh = true; }
         else if (msg.type === 'spin') { cost = rules.staked(state, 'me'); fresh = true; }
         else if (msg.type === 'double' || msg.type === 'split') cost = state.hands[state.turn.hand].bet;
-        if (cost) {
+        if (free && fresh && me.chips < cost) me.chips = PRACTICE;
+        if (cost && !free) {
           if (fresh) {
             if (cost > me.chips) throw new Error(bankMessage('short'));
             round = crypto.randomUUID();
@@ -91,15 +98,18 @@
           rules.act(state, 'me', { type: 'deal' });
         } else {
           const before = state.round;
-          if (msg.type === 'bet' && state.phase === 'done') sync(await ask('daily'));
+          if (msg.type === 'bet' && state.phase === 'done' && !free) { sync(await ask('daily')); practise(); }
           rules.act(state, 'me', msg);
           if (state.round === before && msg.type === 'spin') throw new Error('Nothing happened.');
         }
         if (state.phase === 'done' && state.result && (msg.type !== 'bet' && msg.type !== 'clear')) {
           const delta = state.result[0].delta, payout = rules.staked(state, 'me') + delta;
-          store.set('pd-pay', { token: account.token, round, payout });
-          show();
-          await settleUp();
+          if (!free) {
+            store.set('pd-pay', { token: account.token, round, payout });
+            show();
+            await settleUp();
+            practise();
+          }
         }
       } catch (e) { note(e.message); }
       busy = false;
@@ -112,7 +122,7 @@
         rules.join(state, 'me', account.name, r.available);
         sync(r);
         await settleUp().catch(e => note(e.message));
-        if (today.won >= today.cap) note(bankMessage('cap_reached'));
+        practise();
         show();
       } catch (e) { note(e.message); }
     })();
