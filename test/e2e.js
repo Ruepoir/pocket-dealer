@@ -49,6 +49,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await shopChecks(t);
     await soloChecks(t);
     await roomChecks(t);
+    await socialChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -273,7 +274,7 @@ async function bankPageChecks({ open, signIn, text, bank, padSize }) {
 
   await asha.click('#openBoard');
   await asha.waitForSelector('#boardRows tr');
-  const rows = await asha.locator('#boardRows tr').allTextContents();
+  const rows = await asha.locator('#boardRows tr').evaluateAll(list => list.map(tr => tr.cells[0].querySelector('span').textContent + tr.cells[1].textContent));
   const want = await q("select name, balance from people where role = 'player' order by balance desc, name");
   assert.deepEqual(rows, want.map(r => r.name + r.balance));
 
@@ -573,4 +574,69 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   b.removeAllListeners('dialog'); b.on('dialog', d => d.accept());
   await a.click('#leave'); // leaving a game forfeits it
   await until('forfeit paid', async () => await balance('Vik') === before[1] + 10);
+}
+
+async function socialChecks({ open, signIn, text, bank, phoneSize }) {
+  const q = sql => bank.db.sql(sql);
+  const balance = async n => (await q(`select balance from people where name = '${n}'`))[0].balance;
+  const nia = await open(), sol = await open();
+  await signIn(nia, 'Nia', '3333');
+  await signIn(sol, 'Wren', '4444');
+  await text(nia, '#balance', '1000'); await text(sol, '#balance', '1000');
+  await q("insert into owned (person, item, worn) select id, i, true from people, unnest(array['chips-epic','fleet-epic','ball-epic','horse-epic','chess-epic','plate-epic']) i where name = 'Wren'");
+
+  await nia.click('#openBoard');
+  const row = nia.locator('#boardRows tr', { hasText: 'Wren' });
+  await row.locator('.dot.on').waitFor();
+  assert.ok(await row.locator('button').evaluate(b => b.offsetHeight < 60), 'Challenge stays on one line');
+  assert.equal(await row.locator('.chip.chips-epic').count(), 1, 'their chips are seen');
+  assert.equal(await row.locator('.w-ship, .w-horse, .w-ball, .w-piece').count(), 4, 'and the rest of their looks');
+  await nia.screenshot({ path: '/tmp/shots/board.png' });
+
+  // Called off before it is answered: nothing moves.
+  await row.locator('text=Challenge').click();
+  await nia.click('#challengeMake >> text=Send challenge');
+  await nia.waitForSelector('#challengeWait[open]');
+  await sol.waitForSelector('#challengeIn[open]');
+  await nia.click('#challengeWait >> text=Cancel challenge');
+  await sol.waitForSelector('#challengeIn:not([open])', { state: 'attached' });
+  assert.equal(await balance('Nia'), 1000);
+
+  async function start(game, stake) {
+    await nia.click('#openBoard');
+    await nia.locator('#boardRows tr', { hasText: 'Wren' }).locator('text=Challenge').click();
+    await nia.selectOption('#vsGame', game);
+    await nia.fill('#vsStake', String(stake));
+    await nia.click('#challengeMake >> text=Send challenge');
+    await text(sol, '#challengeIn', 'for ' + stake);
+    await sol.screenshot({ path: '/tmp/shots/incoming.png' });
+    await sol.click('#challengeIn >> text=Accept');
+    await nia.waitForURL(/game\.html\?g=/);
+    await sol.waitForURL(/game\.html\?g=/);
+  }
+
+  await start('chess', 100);
+  await sol.waitForSelector('.chessboard .piece');
+  await nia.waitForSelector('.chessboard');
+  assert.equal(await balance('Nia'), 900);
+  await nia.screenshot({ path: '/tmp/shots/match-chess.png' });
+  await sol.click('text=Resign');
+  await text(nia, '#stage', 'You win');
+  await until('the winner to be paid', async () => await balance('Nia') === 1100 && await balance('Wren') === 900);
+
+  await nia.click('text=Back to home');
+  await sol.click('text=Back to home');
+  await text(nia, '#balance', '1100');
+  await start('battleships', 50);
+  await sol.click('text=Agree to play');
+  await nia.click('text=Agree to play');
+  await nia.waitForSelector('.sea.theirs');
+  assert.equal(await nia.locator('.sea.theirs.fleet-epic').count(), 1, 'their water and fleet are seen');
+  await nia.screenshot({ path: '/tmp/shots/match-ships.png', fullPage: true });
+  // Leaving half way keeps the match; it is picked up from the home screen.
+  await nia.click('#leave');
+  await nia.click('#matchBar');
+  await nia.waitForSelector('.sea.theirs');
+  await nia.click('text=Resign');
+  await until('Wren to be paid', async () => await balance('Wren') === 950 && await balance('Nia') === 1050);
 }

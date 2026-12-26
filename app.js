@@ -4,10 +4,11 @@
   const id = params.get('g'), game = GAMES.find(g => g.id === id && g.id !== 'poker');
   const account = getAccount(), query = (params.get('room') || '').toUpperCase();
   if (!game) return location.replace('index.html');
+  const match = params.get('c'); // a challenge between two phones
   if (!account) return location.replace('index.html' + (query ? '?room=' + encodeURIComponent(query) + '&g=' + id : ''));
   const rules = Rules[id], draw = UI[id];
   const host = account.role === 'dealer';
-  const solo = !host && !query;
+  const solo = !host && !query && !match;
   if ((host && !game.multi) || (solo && !game.solo) || (!host && query && !game.multi)) return location.replace('index.html');
   applyPrefs();
   $('gameTitle').textContent = game.name;
@@ -38,9 +39,126 @@
   $('leave').onclick = () => leave();
   let leave = () => { location.href = 'index.html'; };
 
+  if (match && !host) return playMatch();
   if (solo) return playSolo();
   if (host) return hostRoom();
   return joinRoom();
+
+  /* ---- A challenge: the challenger's phone holds the game, the bank holds the stakes ---- */
+  async function playMatch() {
+    let info, mineSaid = false;
+    try { info = await ask('challenge_get', { p_id: match }); } catch (e) { return note(e.message); }
+    if (info.game !== id) return location.replace('game.html?g=' + info.game + '&c=' + match);
+    wear(info.me.wearing);
+    $('who').textContent = 'Challenge against ' + info.them.name + ' · stake ' + info.stake;
+    $('chips').hidden = true;
+    $('helpBtn').hidden = false;
+    /* Both phones tell the bank how it ended. */
+    async function report(v) {
+      if (mineSaid || v.phase !== 'done') return;
+      mineSaid = true;
+      try { await ask('challenge_report', { p_id: match, p_winner: v.winner }); }
+      catch (e) { if (e.code === 'offline') { mineSaid = false; setTimeout(() => report(v), 3000); } else note(e.message); }
+    }
+    const mark = v => Object.assign(v, { challenge: true });
+    leave = () => { location.href = 'index.html'; };
+    return info.host ? hostMatch(info, report, mark) : joinMatch(report, mark);
+  }
+  function hostMatch(info, report, mark) {
+    const key = 'pd-match-' + match, me = info.me.person, them = info.them.person;
+    let state = store.get(key), conn = null;
+    if (!state) {
+      if (info.status !== 'accepted') return note('That match is over.');
+      state = rules.create({ min: 2 });
+      state.stake = info.stake;
+      for (const p of [info.me, info.them]) {
+        rules.join(state, p.person, p.name, info.stake);
+        rules.act(state, p.person, { type: 'sit' });
+      }
+      // Chess starts at once. In Battleships each player may shuffle their ships before saying ready.
+      if (id === 'chess') for (const p of [me, them]) rules.act(state, p, { type: 'agree' });
+    }
+    for (const p of [info.me, info.them]) Object.assign(state.players.find(x => x.id === p.person), { wearing: p.wearing, plate: p.wearing.plate || null });
+    const update = () => {
+      store.set(key, state);
+      view = mark(rules.view(state, me));
+      render(send);
+      if (conn && conn.open) conn.send({ type: 'state', view: mark(rules.view(state, them)) });
+      report(view);
+    };
+    const move = (who, msg) => {
+      if (['sit', 'stand', 'again', 'stake'].includes(msg.type)) return;
+      rules.act(state, who, msg);
+      update();
+    };
+    const send = msg => { note(''); try { move(me, msg); } catch (e) { note(e.message); } };
+    const connect = () => {
+      const peer = newPeer(peerId('c-' + match));
+      peer.on('open', () => { $('status').textContent = conn ? '' : 'Waiting for ' + info.them.name + ' to open the match…'; });
+      peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
+      peer.on('error', e => {
+        $('status').textContent = 'Connecting…';
+        if (peer.destroyed || e.type === 'unavailable-id') { peer.destroy(); setTimeout(connect, 3000); }
+      });
+      peer.on('connection', c => {
+        let known = false;
+        c.on('data', async msg => {
+          if (!msg || typeof msg !== 'object') return;
+          try {
+            if (msg.type === 'join') {
+              await ask('challenge_join', { p_id: match, p_ticket: msg.ticket });
+              known = true; conn = c; $('status').textContent = '';
+              return update();
+            }
+            if (!known || c !== conn) return;
+            if (msg.type === 'ping') return c.send({ type: 'pong' });
+            if (msg.type === 'do' && msg.msg && typeof msg.msg === 'object') move(them, msg.msg);
+          } catch (e) { if (c.open) c.send({ type: 'error', message: e.message }); }
+        });
+      });
+    };
+    update();
+    connect();
+  }
+  function joinMatch(report, mark) {
+    let peer = null, conn = null, timer = null, heard = 0;
+    const send = msg => { note(''); if (conn && conn.open) conn.send({ type: 'do', msg }); };
+    const retry = (from, why) => {
+      if (peer !== from) return;
+      $('status').textContent = why;
+      clearTimeout(timer);
+      timer = setTimeout(join, 3000);
+    };
+    function join() {
+      clearTimeout(timer);
+      if (peer) { const old = peer; peer = null; old.destroy(); }
+      const mine = peer = newPeer();
+      $('status').textContent = 'Connecting…';
+      mine.on('open', () => {
+        conn = mine.connect(peerId('c-' + match), { reliable: true });
+        conn.on('open', async () => {
+          const link = conn;
+          try { const { ticket } = await ask('ticket'); if (peer === mine) link.send({ type: 'join', ticket }); }
+          catch (e) { retry(mine, e.message); }
+        });
+        conn.on('data', msg => {
+          if (peer !== mine) return;
+          heard = Date.now();
+          if (msg.type === 'state') { clearTimeout(timer); view = mark(msg.view); $('status').textContent = ''; render(send); report(view); }
+          else if (msg.type === 'error') { if (view) note(msg.message); else retry(mine, msg.message); }
+        });
+        conn.on('close', () => retry(mine, 'Lost the match. Reconnecting…'));
+      });
+      mine.on('error', e => retry(mine, e.type === 'peer-unavailable' ? 'Waiting for the other player to open the match…' : 'Connection problem. Retrying…'));
+      timer = setTimeout(() => retry(mine, 'Still trying to reach the match…'), 10000);
+    }
+    setInterval(() => {
+      if (!view || view.phase === 'done' || !conn || !conn.open) return;
+      if (Date.now() - heard > 12000) { heard = Date.now(); join(); }
+      else conn.send({ type: 'ping' });
+    }, 3000);
+    join();
+  }
 
   /* ---- On your own: stakes and winnings go through the bank ---- */
   function playSolo() {

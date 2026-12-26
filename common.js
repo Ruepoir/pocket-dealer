@@ -61,9 +61,6 @@ function wear(wearing) {
 function applyPrefs() {
   const p = getPrefs();
   for (const l of LOOKS) document.body.classList.toggle(l.kind + '-' + l.id, p[l.kind] === l.id);
-  const on = store.get('pd-wearing') || {};
-  for (const c of [...document.body.classList]) if (/^(chips|fleet|plate|horse|ball|chess)-/.test(c)) document.body.classList.remove(c);
-  for (const id of Object.values(on)) if (/^(chips|fleet)-[a-z0-9]+$/.test(id)) document.body.classList.add(id);
   document.body.classList.toggle('four', p.fourColour);
   document.body.classList.toggle('still', !motion());
 }
@@ -88,17 +85,27 @@ function breakChips(amount) {
   }
   return out.reverse();
 }
-function chipEl(value) {
+/* `set` is the look of whoever the chips belong to; left out, it is this device's own. '' is the house set. */
+const ownLook = kind => (store.get('pd-wearing') || {})[kind] || '';
+function chipEl(value, set = ownLook('chips')) {
   const c = el('div', 'chip c' + value);
+  if (/^chips-[a-z0-9]+$/.test(set)) c.classList.add(set);
   c.append(el('span', '', value >= 1000 ? value / 1000 + 'k' : value));
   return c;
 }
-function chipStacks(amount) {
+/* A small chip to show which set someone uses. No figure, so it never reads as an amount. */
+function miniChip(set) {
+  const c = chipEl(100, set);
+  c.classList.add('mini');
+  c.textContent = '';
+  return c;
+}
+function chipStacks(amount, set) {
   const wrap = el('div', 'stacks');
   wrap.setAttribute('aria-label', amount + ' in chips');
   for (const [value, count] of breakChips(amount)) {
     const col = el('div', 'stack-col'), pile = el('div', 'pile');
-    for (let i = 0; i < Math.min(count, 10); i++) pile.append(chipEl(value));
+    for (let i = 0; i < Math.min(count, 10); i++) pile.append(chipEl(value, set));
     col.append(pile, el('div', 'count', '×' + count));
     wrap.append(col);
   }

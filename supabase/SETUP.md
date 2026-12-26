@@ -16,3 +16,6 @@
 ## If the app says the bank can't be reached
 Supabase pauses a free project that has had very little use for 7 days. Open the Supabase dashboard and restore
 the project; chips and accounts are kept.
+
+6. Run `006-social.sql` (online status, challenges, notification sign-up).
+7. Deploy `functions/notify` with JWT verification off (it checks the caller itself), then run `007-reminders.sql` for the daily streak reminder.

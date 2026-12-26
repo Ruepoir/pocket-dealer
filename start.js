@@ -27,7 +27,7 @@
     $('openShop').hidden = !player;
     showGames(player);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-    if (player) showBalance(account);
+    if (player) { showBalance(account); Social.pulse(); }
   }
   function showGames(player) {
     $('games').replaceChildren(...GAMES.filter(g => player || g.multi).map(g => {
@@ -57,6 +57,7 @@
     $('openAi').hidden = !player || !g.solo;
     $('openAi').textContent = g.id === 'poker' ? 'Play against AI' : 'Play on your own';
     $('openTable').hidden = player;
+    $('openVs').hidden = !player || !['chess', 'battleships'].includes(g.id);
     const table = store.get('pd-table') || {};
     $('resume').hidden = player || g.id !== 'poker' || !(table.game && table.people);
     $('gameDialog').showModal();
@@ -158,7 +159,15 @@
   };
   function listBoard(dealer) {
     return fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
-      const tr = cells(r.name, r.balance);
+      const tr = cells('', r.balance), who = tr.firstChild;
+      const name = el('span', r.wearing && r.wearing.plate ? 'plate ' + r.wearing.plate : '', r.name);
+      who.append(el('i', 'dot' + (r.online ? ' on' : '')), name, el('div', 'muted', r.online ? 'Online' : 'Offline'), Social.looks(r.wearing || {}));
+      if (!dealer && r.name !== getAccount().name) {
+        const go = el('button', 'small', 'Challenge');
+        go.type = 'button';
+        go.onclick = () => { $('boardDialog').close(); Social.make(r, chosen.id); };
+        const td = el('td'); td.append(go); tr.append(td);
+      }
       if (dealer) {
         if (r.suspended) tr.firstChild.append(el('div', 'muted', 'Suspended'));
         const b = el('button', 'small', 'Manage');
@@ -260,6 +269,7 @@
       make: r => cells(new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), r.name, r.reason, (r.delta > 0 ? '+' : '') + r.delta) });
   };
   $('closeHistory').onclick = () => $('historyDialog').close();
+  $('openVs').onclick = () => { $('gameDialog').close(); $('openBoard').click(); };
   $('closeGame').onclick = () => $('gameDialog').close();
   $('openAi').onclick = () => {
     $('gameDialog').close();
@@ -351,7 +361,7 @@
     const prefs = getPrefs(); prefs[box.dataset.pref] = box.checked; store.set('pd-prefs', prefs); applyPrefs();
   };
   $('closePrefs').onclick = () => $('prefs').close();
-  $('reset').onclick = () => { if (confirm('Sign out on this device?')) signOut(); };
+  $('reset').onclick = async () => { if (confirm('Sign out on this device?')) { await Social.forget(); signOut(); } };
   window.addEventListener('pageshow', show); // also refreshes after coming back from a table
 
   const account = getAccount();

@@ -26,6 +26,7 @@
   const free = saved.free || {}; // bank person -> past today's cap, playing with practice chips
   let people = saved.people || {}; // player id -> bank person
   const plates = saved.plates || {}; // player id -> nameplate from the shop
+  const looks = saved.looks || {}; // player id -> their chip set
   let rigged = null; // the seat the dealer has chosen to favour next hand
   const unsaved = saved.unsaved || []; // finished hands not yet accepted
   const dues = saved.waiting || []; // dealer top ups and penalties
@@ -51,7 +52,7 @@
   let shown = '';
   let peer, selected = null;
 
-  const save = () => store.set('pd-table', { room, game, table: lobby, ai, free, people, unsaved, waiting: dues, gone, recorded, plates });
+  const save = () => store.set('pd-table', { room, game, table: lobby, ai, free, people, unsaved, waiting: dues, gone, recorded, plates, looks });
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
@@ -239,7 +240,7 @@
             catch (e) { if (!seatOf(r.person)) gone.push(r.person); sync(); throw e; }
             for (const [old, person] of Object.entries(people)) if (person === r.person && old !== p.id) delete people[old];
             people[p.id] = r.person;
-            plates[p.id] = r.plate || null;
+            plates[p.id] = r.plate || null; looks[p.id] = (r.wearing || {}).chips || '';
             if (ai && r.capped) {
               const fresh = !free[r.person] || !(already && already.seat === p.seat);
               free[r.person] = true;
@@ -334,7 +335,7 @@
     if (!move) return;
     const from = $('seats').querySelector('[data-seat="' + seat + '"] .front');
     moves.delete(seat);
-    if (move.amount && game.settings.showChips) breakChips(move.amount).slice(0, 4).forEach(([value], i) => fly(from, $('potChips'), chipEl(value), i * 70, 550));
+    if (move.amount && game.settings.showChips) breakChips(move.amount).slice(0, 4).forEach(([value], i) => fly(from, $('potChips'), chipEl(value, ''), i * 70, 550));
   }
 
   function render() {
@@ -389,11 +390,13 @@
       seat.dataset.seat = p.seat;
       const front = el('div', 'front'), move = moves.get(p.seat);
       if (move) {
-        if (chipsOn && move.amount) front.append(chipStacks(move.amount));
+        if (chipsOn && move.amount) front.append(chipStacks(move.amount, looks[id] || ''));
         front.append(el('div', 'action', move.text + (move.amount ? ' ' + move.amount : '')));
       }
       seat.append(front);
-      seat.append(name, el('div', 'stack', p.chips + ' chips'), cards,
+      const stack = el('div', 'stack'), mine = miniChip(looks[id] || '');
+      stack.append(mine, p.chips + ' chips');
+      seat.append(name, stack, cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : p.sitOut ? 'Sitting out' : p.skip && !p.inHand ? 'Misses ' + p.skip + ' more' : [p.last, p.bet || ''].join(' ').trim()));
       const owed = free[people[id]] ? p.pending : dues.filter(w => w.person === people[id]).reduce((s, w) => s + w.amount, 0);
       if (owed) seat.append(el('div', 'muted', (owed > 0 ? '+' : '') + owed + ' after this hand'));
