@@ -21,7 +21,7 @@ event is poker around the iPad; during the week each person can earn on their ow
 
 ## Approaches considered
 - **A. Online bank (chosen).** Balances, history, cap and top-up live in a free database. Games run on devices.
-  Little rework; a technical person could fake a solo win, up to the cap on weekdays.
+  Little rework; a technical person could fake a solo win, up to the daily cap.
 - **B. Online bank and referee.** The server also deals solo games. Much harder to cheat, much more work.
 - **C. No server.** Balances on phones, synced at the iPad. Clearing a browser could wipe or change chips.
 
