@@ -108,6 +108,51 @@
     try { sessionStorage.setItem('pd-open', '1'); } catch (e) { /* private mode */ }
     location.href = 'table.html';
   };
+  /* ---- What the bank remembers ---- */
+  async function fill(fn, args, note, rows) {
+    $(rows.id).replaceChildren();
+    $(note).textContent = 'Asking the bank…';
+    try {
+      const got = await Bank.call(fn, Object.assign({ p_token: getAccount().token }, args));
+      $(note).textContent = got.rows.length ? '' : 'Nothing yet.';
+      $(rows.id).replaceChildren(...got.rows.map(rows.make));
+    } catch (e) {
+      if (e.code === 'not_signed_in') return signOut();
+      $(note).textContent = e.message;
+    }
+  }
+  const cells = (...texts) => { const tr = el('tr'); tr.append(...texts.map(t => el('td', '', t))); return tr; };
+  let pinPerson = null;
+  $('openBoard').onclick = () => {
+    const dealer = getAccount().role === 'dealer';
+    $('pinForm').hidden = true;
+    $('boardDialog').showModal();
+    fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
+      const tr = cells(r.name, r.balance);
+      if (dealer) {
+        const b = el('button', 'small', 'New PIN');
+        b.type = 'button';
+        b.onclick = () => { pinPerson = r.id; $('pinFor').textContent = 'New PIN for ' + r.name; $('newPin').value = ''; $('pinNote').textContent = ''; $('pinForm').hidden = false; };
+        const td = el('td'); td.append(b); tr.append(td);
+      }
+      return tr;
+    } });
+  };
+  $('pinForm').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await Bank.call('reset_pin', { p_token: getAccount().token, p_person: pinPerson, p_pin: $('newPin').value });
+      $('pinForm').hidden = true;
+      $('pinNote').textContent = 'PIN changed.';
+    } catch (err) { $('pinNote').textContent = err.message; }
+  };
+  $('closeBoard').onclick = () => $('boardDialog').close();
+  $('openHistory').onclick = () => {
+    $('historyDialog').showModal();
+    fill('history', { p_limit: 50 }, 'historyNote', { id: 'historyRows',
+      make: r => cells(new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), r.name, r.reason, (r.delta > 0 ? '+' : '') + r.delta) });
+  };
+  $('closeHistory').onclick = () => $('historyDialog').close();
   $('closeGame').onclick = () => $('gameDialog').close();
   $('openAi').onclick = () => { $('gameDialog').close(); $('aiDialog').showModal(); };
   $('closeAi').onclick = () => $('aiDialog').close();

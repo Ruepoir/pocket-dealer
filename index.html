@@ -32,6 +32,7 @@
       <div id="stacks"></div>
       <div class="muted" id="bankNote"></div>
     </div>
+    <div class="row"><button id="openBoard">Leaderboard</button><button id="openHistory">History</button></div>
     <div id="games"></div>
     <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
   </section>
@@ -43,6 +44,25 @@
     <button id="resume" class="wide" hidden>Resume last lobby</button>
     <button id="openAi" class="wide">Practise with AI</button>
     <button id="closeGame" class="small">Cancel</button>
+  </dialog>
+
+  <dialog id="boardDialog">
+    <h2>Leaderboard</h2>
+    <table><tbody id="boardRows"></tbody></table>
+    <form id="pinForm" hidden>
+      <label><span id="pinFor"></span> <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
+      <button class="primary wide">Set new PIN</button>
+    </form>
+    <p class="muted" id="pinNote"></p>
+    <button id="closeBoard" class="small">Done</button>
+  </dialog>
+
+  <dialog id="historyDialog">
+    <h2>History</h2>
+    <p class="muted">Your hands, and everyone’s top ups and penalties.</p>
+    <table><tbody id="historyRows"></tbody></table>
+    <p class="muted" id="historyNote"></p>
+    <button id="closeHistory" class="small">Done</button>
   </dialog>
 
   <dialog id="joinDialog">

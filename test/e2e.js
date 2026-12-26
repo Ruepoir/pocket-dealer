@@ -43,6 +43,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await gameListChecks(t);
     await tableChecks(t);
     await playerChecks(t);
+    await bankPageChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -235,4 +236,34 @@ async function playerChecks({ open, signIn, text, bank, home, padSize }) {
   await until('the chips to be freed', async () => (await person('Eve')).stack === null);
   assert.equal((await person('Eve')).balance, 1505);
   await text(eve, '#balance', '1505');
+}
+
+async function bankPageChecks({ open, signIn, text, bank, padSize }) {
+  const q = sql => bank.db.sql(sql);
+  const asha = await open();
+  await signIn(asha, 'Cara', '1234');
+  await asha.click('#openHistory');
+  const last = (await q("select l.delta from ledger l join people p on p.id = l.person where p.name = 'Cara' and l.reason = 'Poker' order by l.id desc limit 1"))[0].delta;
+  await text(asha, '#historyRows', 'Poker');
+  const first = await asha.locator('#historyRows tr', { hasText: 'Poker' }).first().textContent();
+  assert.ok(first.includes((last > 0 ? '+' : '') + last), first);
+  assert.ok((await asha.textContent('#historyRows')).includes('Top up'));
+  await asha.click('#closeHistory');
+
+  await asha.click('#openBoard');
+  await asha.waitForSelector('#boardRows tr');
+  const rows = await asha.locator('#boardRows tr').allTextContents();
+  const want = await q("select name, balance from people where role = 'player' order by balance desc, name");
+  assert.deepEqual(rows, want.map(r => r.name + r.balance));
+
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.click('#openBoard');
+  await pad.locator('#boardRows tr', { hasText: 'Dev' }).locator('button').click();
+  await pad.fill('#newPin', '4321');
+  await pad.click('#pinForm button.primary');
+  await text(pad, '#pinNote', 'PIN changed');
+  const dev = await open();
+  await signIn(dev, 'Dev', '4321');
+  await text(dev, '#roleName', 'Player');
 }
