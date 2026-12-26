@@ -213,3 +213,30 @@ test('a new lobby starts level and offers returning players their old stack', ()
   P.carryOn(next, other.seat, false);
   assert.equal(other.chips, 2000);
 });
+
+test('buy in sets the stack and only between hands', () => {
+  const g = table(1000, 1000);
+  P.buyIn(g, 0, 300);
+  assert.equal(g.players[0].chips, 300);
+  assert.equal(g.bank['n:p0'].chips, 300);
+  P.startHand(g);
+  assert.throws(() => P.buyIn(g, 0, 900));
+});
+test('hand deltas add to zero and include a leaver', () => {
+  const g = table(1000, 1000, 1000);
+  P.startHand(g);
+  P.removePlayer(g, 1);
+  while (P.betting(g)) P.act(g, g.turnSeat, 'fold');
+  assert.equal(g.players.length, 2);
+  assert.deepEqual(g.deltas.map(d => d.id).sort(), ['id0', 'id1', 'id2']);
+  assert.equal(g.deltas.reduce((s, d) => s + d.delta, 0), 0);
+  assert.equal(g.deltas.find(d => d.id === 'id1').delta, -5);
+});
+test('a pending top up is not part of the delta', () => {
+  const g = table(1000, 1000);
+  P.startHand(g);
+  P.addChips(g, 0, 500);
+  P.act(g, 0, 'fold');
+  assert.deepEqual(g.deltas.map(d => d.delta), [-5, 5]);
+  assert.equal(g.players[0].chips, 1495);
+});

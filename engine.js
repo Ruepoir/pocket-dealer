@@ -164,6 +164,15 @@
     if (!(betting(g) && p.inHand)) payPending(g);
     return true;
   }
+  /* Sets what a player has in front of them, from the bank. Never while their hand is running. */
+  function buyIn(g, seat, stack) {
+    const p = bySeat(g, seat);
+    if (!p) return;
+    if (betting(g) && p.inHand) throw new Error('Not during a hand');
+    const record = g.bank[nameKey(p.name)];
+    record.boughtIn += stack - record.chips;
+    p.chips = record.chips = stack;
+  }
   const canPlay = p => p.chips > 0 && !p.sitOut && !p.skip;
   /* Sitting out lasts until the dealer says otherwise; missing hands counts itself down. */
   function sitOut(g, seat, on) { const p = bySeat(g, seat); if (p) { p.sitOut = on; if (!on) p.skip = 0; } }
@@ -187,12 +196,14 @@
   function startHand(g, deck) {
     if (betting(g)) throw new Error('A hand is already running');
     g.players = g.players.filter(p => !p.leaving);
+    g.deltas = [];
     if (g.settings.topUp) for (const p of g.players) if (p.chips < g.settings.bb) addChips(g, p.seat, g.settings.startChips);
     const playing = g.players.filter(canPlay);
     if (playing.length < 2) throw new Error('Need at least 2 players with chips');
     for (const p of g.players) {
       Object.assign(p, { bet: 0, total: 0, cards: [], folded: false, allIn: false, actedAt: null, last: '' });
       p.inHand = canPlay(p);
+      p.start = p.chips;
     }
     for (const p of g.players) if (p.skip) p.skip--;
     const inHand = p => p.inHand;
@@ -329,6 +340,7 @@
       delete record.offer; // too late to swap stacks once they have played
       if (g.results.some(r => r.seat === p.seat)) record.wins++;
     }
+    g.deltas = g.players.filter(p => p.inHand).map(p => ({ id: p.id, seat: p.seat, delta: p.chips - p.start }));
     payPending(g);
     g.players = g.players.filter(p => !p.leaving);
   }
@@ -352,6 +364,6 @@
   }
 
   const api = { MAX_PLAYERS, newDeck, evaluate, compare, handName, createGame, addPlayer, removePlayer, addChips,
-    setStartChips, newLobby, carryOn, takeChips, canPlay, sitOut, missHands, buttonTo, scores, startHand, act, options, forceFold, view, betting };
+    setStartChips, newLobby, carryOn, takeChips, buyIn, canPlay, sitOut, missHands, buttonTo, scores, startHand, act, options, forceFold, view, betting };
   if (typeof module !== 'undefined') module.exports = api; else root.Poker = api;
 })(typeof window !== 'undefined' ? window : globalThis);
