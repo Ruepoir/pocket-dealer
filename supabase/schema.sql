@@ -2,6 +2,8 @@
 -- Devices never touch the tables: row level security is on with no policies,
 -- and everything goes through the functions below.
 
+create extension if not exists pgcrypto with schema extensions;
+
 create table houses (id serial primary key, code text not null unique);
 create table people (
   id uuid primary key default gen_random_uuid(),
@@ -43,6 +45,8 @@ create function setup_house(p_code text, p_dealer text, p_pin text) returns void
 declare h int;
 begin
   if p_pin !~ '^[0-9]{4}$' then raise exception 'The PIN must be 4 digits'; end if;
+  if length(trim(p_code)) not between 1 and 12 then raise exception 'The house code must be 1 to 12 characters'; end if;
+  if length(trim(p_dealer)) not between 1 and 16 then raise exception 'The dealer name must be 1 to 16 characters'; end if;
   insert into houses (code) values (upper(trim(p_code))) returning id into h;
   insert into people (house, name, role, pin_hash) values (h, trim(p_dealer), 'dealer', crypt(p_pin, gen_salt('bf')));
 end $$;
@@ -104,7 +108,9 @@ begin
   if d.role <> 'dealer' then return _err('not_dealer'); end if;
   if coalesce(p_pin, '') !~ '^[0-9]{4}$' then return _err('bad_pin'); end if;
   update people set pin_hash = crypt(p_pin, gen_salt('bf')), fails = 0, locked_until = null where id = p_person and house = d.house and role = 'player';
-  return jsonb_build_object('ok', found);
+  if not found then return jsonb_build_object('ok', false); end if;
+  delete from sessions where person = p_person; -- whoever knew the old PIN is signed out
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- Resume a table, or open a new one. A new one frees the chips this dealer's old tables held.
@@ -157,6 +163,10 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- What every seat at a table holds, sent back with a refused hand so the table can put itself right.
+create function _refuse(code text, p_table uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('error', code, 'stacks', coalesce((select jsonb_object_agg(person, stack) from seats where lobby = p_table), '{}'::jsonb)) $$;
+
 -- One finished hand. Sending the same hand number again changes nothing.
 create function settle(p_token uuid, p_table uuid, p_hand int, p_deltas jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
 declare d people := _who(p_token); r record;
@@ -167,15 +177,15 @@ begin
   if not found then return _err('not_dealer'); end if;
   if not exists (select 1 from hands where lobby = p_table and hand = p_hand) then
     if (select coalesce(sum(delta), 0) <> 0 or count(*) <> count(distinct person) from jsonb_to_recordset(p_deltas) as x(person uuid, delta int)) then
-      return _err('unbalanced');
+      return _refuse('unbalanced', p_table);
     end if;
     for r in select x.delta, s.stack from jsonb_to_recordset(p_deltas) as x(person uuid, delta int)
              left join seats s on s.person = x.person and s.lobby = p_table loop
-      if r.stack is null then return _err('not_seated'); end if;
-      if r.stack + r.delta < 0 then return _err('short'); end if;
+      if r.stack is null then return _refuse('not_seated', p_table); end if;
+      if r.stack + r.delta < 0 then return _refuse('short', p_table); end if;
     end loop;
     for r in select * from jsonb_to_recordset(p_deltas) as x(person uuid, delta int) loop
-      update seats set stack = stack + r.delta where person = r.person;
+      update seats set stack = stack + r.delta where person = r.person and lobby = p_table;
       update people set balance = balance + r.delta where id = r.person;
       if r.delta <> 0 then insert into ledger (person, delta, reason) values (r.person, r.delta, 'Poker'); end if;
     end loop;

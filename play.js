@@ -71,6 +71,7 @@
   function receive(msg) {
     heard = Date.now();
     if (msg.type === 'pong') return;
+    if (msg.type === 'reseat') return join();
     if (msg.type === 'left') {
       store.set('pd-last', { room: '' });
       return leaving ? home() : stop('The dealer removed you from the table.');

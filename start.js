@@ -23,7 +23,8 @@
     $('openJoin').hidden = $('openAi').hidden = $('bank').hidden = !player;
     $('openTable').hidden = player;
     showGames(player);
-    $('resume').hidden = player || !(store.get('pd-table') || {}).game;
+    const table = store.get('pd-table') || {};
+    $('resume').hidden = player || !(table.game && table.people);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     if (player) showBalance(account);
   }
@@ -125,24 +126,43 @@
   let pinPerson = null;
   $('openBoard').onclick = () => {
     const dealer = getAccount().role === 'dealer';
-    $('pinForm').hidden = true;
+    $('pinForm').hidden = $('topForm').hidden = true;
     $('boardDialog').showModal();
-    fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
+    listBoard(dealer);
+  };
+  function listBoard(dealer) {
+    return fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
       const tr = cells(r.name, r.balance);
       if (dealer) {
-        const b = el('button', 'small', 'New PIN');
+        const b = el('button', 'small', 'Manage');
         b.type = 'button';
-        b.onclick = () => { pinPerson = r.id; $('pinFor').textContent = 'New PIN for ' + r.name; $('newPin').value = ''; $('pinNote').textContent = ''; $('pinForm').hidden = false; };
+        b.onclick = () => {
+          pinPerson = r.id; topRef = crypto.randomUUID();
+          $('pinFor').textContent = 'New PIN for ' + r.name; $('topFor').textContent = 'Chips for ' + r.name;
+          $('newPin').value = ''; $('pinNote').textContent = '';
+          $('pinForm').hidden = $('topForm').hidden = false;
+        };
         const td = el('td'); td.append(b); tr.append(td);
       }
       return tr;
     } });
+  }
+  let topRef = null; // one per gift, so pressing again after a lost reply does not give twice
+  $('topForm').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const got = await Bank.call('adjust', { p_token: getAccount().token, p_person: pinPerson, p_amount: Math.floor(Number($('topAmount').value)), p_ref: topRef });
+      topRef = crypto.randomUUID();
+      $('pinForm').hidden = $('topForm').hidden = true;
+      await listBoard(true);
+      $('pinNote').textContent = got.applied ? 'Added ' + got.applied + '. They now have ' + got.balance + '.' : 'Already added.';
+    } catch (err) { $('pinNote').textContent = err.message; }
   };
   $('pinForm').onsubmit = async e => {
     e.preventDefault();
     try {
       await Bank.call('reset_pin', { p_token: getAccount().token, p_person: pinPerson, p_pin: $('newPin').value });
-      $('pinForm').hidden = true;
+      $('pinForm').hidden = $('topForm').hidden = true;
       $('pinNote').textContent = 'PIN changed.';
     } catch (err) { $('pinNote').textContent = err.message; }
   };

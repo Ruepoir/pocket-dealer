@@ -44,6 +44,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await tableChecks(t);
     await playerChecks(t);
     await bankPageChecks(t);
+    await reviewChecks(t);
     assert.deepEqual(errors, []);
     console.log('e2e: all passed');
   } finally {
@@ -266,4 +267,78 @@ async function bankPageChecks({ open, signIn, text, bank, padSize }) {
   const dev = await open();
   await signIn(dev, 'Dev', '4321');
   await text(dev, '#roleName', 'Player');
+}
+
+async function reviewChecks({ open, signIn, text, bank, home, padSize }) {
+  const q = sql => bank.db.sql(sql);
+  const balance = async n => (await q(`select balance from people where name = '${n}'`))[0].balance;
+  const lines = async () => (await q("select count(*)::int as n from ledger where reason = 'Poker'"))[0].n;
+  const seats = async () => (await q("select count(*)::int as n from seats s join people p on p.id = s.person where p.name in ('Gil', 'Hana')"))[0].n;
+
+  const pad = await open(padSize);
+  await signIn(pad, 'Robin', '9999');
+  await pad.click('[data-game=poker] .thumb'); await pad.click('#openTable');
+  await pad.selectOption('#setupForm select[name=bots]', '0');
+  await pad.click('#setupForm button.primary');
+  await text(pad, '#status', 'Table open');
+  const room = await pad.textContent('#code');
+  const phones = [];
+  for (const name of ['Gil', 'Hana']) {
+    const p = await open();
+    await signIn(p, name, '1234');
+    await p.waitForSelector('#games .game');
+    await p.goto(home + 'play.html?room=' + room);
+    phones.push(p);
+  }
+  await until('two seats', async () => await pad.locator('.seat').count() === 2);
+  const dealReady = () => until('Deal', async () => await pad.locator('#deal').isVisible() && await pad.locator('#deal').isEnabled(), 40000);
+  const foldOut = () => until('the hand to end', async () => {
+    for (const p of phones) if (await p.locator('#fold').isVisible()) await p.click('#fold').catch(() => {});
+    return pad.locator('#deal').isVisible();
+  }, 60000);
+  const stack = async n => parseInt(await pad.locator('.seat', { hasText: n }).locator('.stack').textContent(), 10);
+  const matches = () => until('bank to match the table', async () => await balance('Gil') === await stack('Gil') && await balance('Hana') === await stack('Hana'));
+
+  /* Another dealer device opens a lobby, which frees this table's seats. */
+  const other = (await bank.db.rpc('join_house', { p_code: 'EMERAD', p_name: 'Robin', p_pin: '9999' })).token;
+  await bank.db.rpc('open_table', { p_token: other, p_table: null });
+  await dealReady(); await pad.click('#deal');
+  let before = await lines();
+  await foldOut();
+  await text(pad, '#bankNote', 'A hand was not saved');
+  await until('both reseated', async () => await seats() === 2 && await pad.locator('.seat:not(.offline)').count() === 2, 40000);
+  await matches();
+  await dealReady(); await pad.click('#deal'); await foldOut(); await dealReady(); await matches();
+  assert.equal(await lines(), before + 2, 'the next hand is saved');
+  assert.equal(await pad.textContent('#bankNote'), '');
+
+  /* The dealer's sign-in vanishes mid-hand: the hand waits for them to sign in again. */
+  await pad.click('#deal');
+  before = await lines();
+  await q("delete from sessions using people p where p.id = sessions.person and p.role = 'dealer'");
+  await foldOut().catch(() => {});
+  await pad.waitForSelector('#create:not([hidden])');
+  await signIn(pad, 'Robin', '9999');
+  await pad.click('[data-game=poker] .thumb'); await pad.click('#resume');
+  await until('the waiting hand saved', async () => await lines() === before + 2);
+
+  /* Someone with nothing and no seat is rescued from the leaderboard. */
+  const ivy = await open();
+  await signIn(ivy, 'Ivy', '1234');
+  await ivy.waitForSelector('#games .game');
+  await q("update people set balance = 0 where name = 'Ivy'");
+  await pad.goto(home);
+  await pad.click('#openBoard');
+  await pad.locator('#boardRows tr', { hasText: 'Ivy' }).locator('button').click();
+  await pad.fill('#topAmount', '300');
+  await pad.click('#topForm button.primary');
+  await text(pad, '#pinNote', '300');
+  assert.equal(await balance('Ivy'), 300);
+  await pad.click('#closeBoard');
+
+  /* A lobby saved by the old version cannot be resumed. */
+  await pad.evaluate(() => localStorage.setItem('pd-table', JSON.stringify({ room: 'ABCDEF', game: { players: [], bank: {} } })));
+  await pad.reload();
+  await pad.click('[data-game=poker] .thumb');
+  assert.ok(await pad.locator('#resume').isHidden());
 }

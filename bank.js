@@ -32,7 +32,7 @@
       } catch (e) {
         throw fail('offline');
       } finally { clearTimeout(timer); }
-      if (data && data.error) throw fail(data.error);
+      if (data && data.error) throw Object.assign(fail(data.error), { data });
       return data;
     }
     return { ready: !!(url && key), call };

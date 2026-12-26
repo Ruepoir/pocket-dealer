@@ -117,3 +117,20 @@ test('a repeated top up with the same reference counts once', async () => {
   const again = await send();
   assert.deepEqual([again.balance, again.stack, await f.bal(f.asha)], [1100, 1100, 1100]);
 });
+test('a refused hand says what every seat holds', async () => {
+  const f = await family(), [a, b] = await f.both();
+  await f.db.rpc('leave_table', { p_token: f.dealer, p_table: f.table, p_person: b });
+  const r = await f.settle(1, [{ person: a, delta: 10 }, { person: b, delta: -10 }]);
+  assert.deepEqual([r.error, r.stacks], ['not_seated', { [a]: 1000 }]);
+});
+test('a new PIN signs that player out everywhere', async () => {
+  const f = await family(), a = (await f.sit(f.asha)).person;
+  await f.db.rpc('reset_pin', { p_token: f.dealer, p_person: a, p_pin: '5555' });
+  assert.equal((await f.me(f.asha)).error, 'not_signed_in');
+  assert.equal((await f.me(f.ben)).name, 'Ben');
+});
+test('setup refuses a code or name the app cannot type', async () => {
+  const db = await openDb();
+  await assert.rejects(db.sql("select setup_house('THIRTEENCHARS', 'Robin', '9999')"), /12/);
+  await assert.rejects(db.sql("select setup_house('EMERAD', 'A name far too long to type', '9999')"), /16/);
+});

@@ -13,7 +13,8 @@
   $('dealerName').textContent = 'Dealer: ' + dealer;
   const saved = store.get('pd-table') || {};
   const room = saved.room || randomCode(6);
-  let game = saved.game || Poker.createGame();
+  const current = saved.game && saved.people; // saves from before the bank cannot be carried on
+  let game = current ? saved.game : Poker.createGame();
   game.settings = Object.assign(Poker.createGame().settings, game.settings);
   let setup = null; // chosen on the home screen just now
   try {
@@ -80,6 +81,17 @@
     const p = seatOf(person);
     if (p && typeof stack === 'number' && !inPlay(p)) Poker.buyIn(game, p.seat, stack);
   }
+  /* After a refused hand the bank is right: take its chips, and reseat anyone whose seat it no longer has. */
+  function putRight(stacks) {
+    for (const [id, person] of Object.entries(people)) {
+      if (person in stacks) { align(person, stacks[person]); continue; }
+      const p = game.players.find(x => x.id === id), conn = conns.get(id);
+      delete people[id];
+      conns.delete(id);
+      if (p) Poker.removePlayer(game, p.seat);
+      if (conn && conn.open) conn.send({ type: 'reseat' }); // their phone comes back with a fresh ticket
+    }
+  }
   /* Sends everything outstanding, oldest first. Throws when the bank cannot be reached. */
   async function flush() {
     while (unsaved.length) {
@@ -87,11 +99,13 @@
       try {
         const r = await ask('settle', { p_table: hand.table, p_hand: hand.hand, p_deltas: hand.deltas });
         unsaved.shift();
+        bankNote = '';
         if (!unsaved.length && hand.table === lobby) for (const [person, stack] of Object.entries(r.stacks)) align(person, stack);
       } catch (e) {
-        if (e.code === 'offline') throw e;
+        if (e.code === 'offline' || e.code === 'not_signed_in') throw e; // it waits
         unsaved.shift(); // refused for good: retrying would only block the table
         bankNote = 'A hand was not saved. ' + e.message;
+        if (hand.table === lobby && e.data && e.data.stacks) putRight(e.data.stacks);
       }
       refresh();
     }

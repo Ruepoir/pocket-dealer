@@ -41,3 +41,7 @@ test('the fake bank works end to end, can go down and can lose a reply', async (
     assert.equal((await fake.db.sql("select count(*)::int as n from people where name = 'Ben'"))[0].n, 1);
   } finally { fake.close(); }
 });
+test('a refusal keeps what came with it', async () => {
+  const bank = makeBank({ url: 'u', key: 'k', fetch: async () => reply(200, { error: 'not_seated', stacks: { a: 5 } }) });
+  await assert.rejects(bank.call('settle'), e => e.data.stacks.a === 5);
+});
