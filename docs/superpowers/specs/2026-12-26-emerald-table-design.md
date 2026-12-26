@@ -44,7 +44,8 @@ A was chosen: it keeps chips safe without building a game server. Solo games can
 
 - The cap counts net result, so losses earlier in the day can be won back. A win that crosses the cap is trimmed,
   and solo games then close until the next day.
-- Family poker is never capped.
+- Family poker is never capped. A table with any AI seated counts as solo play (low limits, cap applies), so the
+  dealer's AI seats cannot be used to get round the cap.
 - Balances cannot go below zero.
 
 ## Family poker
