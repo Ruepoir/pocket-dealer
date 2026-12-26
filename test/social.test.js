@@ -91,3 +91,12 @@ test('notifications go only to real push services, and can be turned off', async
   assert.equal((await save('https://web.push.apple.com/abc', false, false)).ok, true);
   assert.equal((await f.db.sql('select count(*)::int n from push_subs'))[0].n, 0);
 });
+test('the notification sender can reach what it needs and no more', async () => {
+  const f = await family();
+  const may = async (table, what) => (await f.db.sql(`select has_table_privilege('service_role', '${table}', '${what}') as ok`))[0].ok;
+  for (const [table, what] of [['app_keys', 'select'], ['app_keys', 'insert'], ['sessions', 'select'], ['challenges', 'select'], ['challenges', 'update'],
+    ['people', 'select'], ['people', 'update'], ['push_subs', 'select'], ['push_subs', 'delete']]) assert.ok(await may(table, what) || (table === 'people' && what === 'update' &&
+    (await f.db.sql("select has_column_privilege('service_role', 'people', 'reminded_day', 'update') as ok"))[0].ok), table + ' ' + what);
+  assert.equal(await may('people', 'delete'), false);
+  assert.equal(await may('ledger', 'select'), false);
+});

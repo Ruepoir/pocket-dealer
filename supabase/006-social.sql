@@ -170,3 +170,10 @@ revoke execute on function _free(uuid), _close(challenges, uuid, text), pulse(uu
 grant execute on function pulse(uuid), challenge(uuid, uuid, text, int), challenge_cancel(uuid, uuid), challenge_respond(uuid, uuid, boolean),
   challenge_report(uuid, uuid, uuid), challenge_join(uuid, uuid, uuid), challenge_get(uuid, uuid), push_save(uuid, text, text, text, boolean, boolean)
   to anon, authenticated;
+
+-- The notification sender runs as service_role, which gets only what it uses.
+grant select, insert on app_keys to service_role;
+grant select on sessions, people to service_role;
+grant update (reminded_day) on people to service_role;
+grant select, update on challenges to service_role;
+grant select, delete on push_subs to service_role;
