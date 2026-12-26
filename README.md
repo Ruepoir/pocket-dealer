@@ -14,7 +14,7 @@ iPad screen must stay on.
 
 ## Playing with AI
 Tap **Play with AI** on the home screen and pick 3 to 6 computer players. On a player's device this is a solo practice
-game with its own chips. On the dealer's iPad it seats them at the table, where people can still join (8 seats in all);
+game with its own chips, with a switch between your hand and the table. On the dealer's iPad it seats them at the table, where people can still join (8 seats in all);
 the AI players row changes the number. Bots only see their own cards and the board.
 
 ## How it works

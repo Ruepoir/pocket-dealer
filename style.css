@@ -208,7 +208,7 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .opp.folded { opacity: .5; }
 
 /* Practice screen: everything, buttons included, has to fit on one phone screen. */
-.solo #stacks, .solo #handName:empty { display: none; }
+.solo #handName:empty { display: none; }
 .solo header { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 4px; }
 .solo .opp { padding: 3px 2px; font-size: 12px; }
 .solo .opp .muted { font-size: 11px; min-height: 13px; }
@@ -224,3 +224,17 @@ a { color: inherit; opacity: .7; font-size: 14px; }
 .solo #actions { margin: 0; }
 .solo #actions button, .solo #next { padding-top: 9px; padding-bottom: 9px; margin-top: 3px; margin-bottom: 3px; }
 .solo #game > .row:last-of-type { margin: 4px 0; }
+
+/* A player's own screen has no table on it: the cards on the table and the other players are on the dealer's iPad. */
+body:not(.solo) #board, body:not(.solo) #pot, body:not(.solo) #tableStatus { display: none; }
+/* Practising alone there is no iPad, so the player switches between the two. */
+#views { padding: 0 12px; margin: 2px 0 6px; }
+#views[hidden] { display: none; }
+#views button { margin: 0; }
+.solo #tableStatus { font-size: 17px; font-weight: 700; text-align: center; padding: 0 12px; margin: 8px 0; }
+.solo.v-hand #opponents, .solo.v-hand #board, .solo.v-hand #pot, .solo.v-hand #tableStatus { display: none; }
+.solo.v-table #stacks, .solo.v-table #status, .solo.v-table #myBet, .solo.v-table #hole, .solo.v-table #handName, .solo.v-table #peek { display: none; }
+.solo.v-hand #hole { --w: 100px; margin: 8px 0; }
+.solo.v-table #board { --w: 56px; margin: 6px 0; }
+.solo.v-table .opp .cards { --w: 30px; min-height: 42px; }
+.solo.v-table .opp .card .rank, .solo.v-table .opp .card .suit { font-size: 14px; }

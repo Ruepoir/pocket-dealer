@@ -106,7 +106,7 @@ function sound(kind, delay = 0) {
 }
 /* Sends a throwaway copy of a card or chip from one element to another. */
 function fly(from, to, node, delay = 0, time = 420) {
-  if (!motion() || !from || !to || !node.animate) return;
+  if (!motion() || !from || !to || !node.animate || !from.getClientRects().length || !to.getClientRects().length) return; // hidden parts
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
   node.classList.add('flying');
   document.body.append(node);

@@ -102,15 +102,22 @@
     }
     $('board').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
       const c = cardEl(view.board[i]);
-      if (i >= fresh && view.board[i]) { enter(c, 'flip', (i - fresh) * 220); sound('card', (i - fresh) * 220); }
+      if (solo && i >= fresh && view.board[i]) { enter(c, 'flip', (i - fresh) * 220); sound('card', (i - fresh) * 220); }
       return c;
     }));
-    $('pot').textContent = view.pot ? 'Pot ' + view.pot + (p.bet ? ' · your bet ' + p.bet : '') : '';
+    $('pot').textContent = view.pot ? 'Pot ' + view.pot : '';
+    $('myBet').textContent = p.bet ? 'Your bet ' + p.bet : '';
     const won = view.results && view.results.some(r => r.seat === p.seat);
-    status(o ? 'Your turn' : turn ? turn.name + "'s turn"
-      : view.results ? view.results.map(r => (r.seat === p.seat ? 'You win ' : r.name + ' wins ') + r.amount + (r.hand ? ' (' + r.hand.toLowerCase() + ')' : '')).join(' · ')
+    // A player's own screen says nothing about anyone else: that is what the table is for.
+    const win = view.results && view.results.find(r => r.seat === p.seat);
+    status(o ? 'Your turn'
+      : win ? 'You win ' + win.amount + (win.hand ? ' (' + win.hand.toLowerCase() + ')' : '')
+      : view.results ? 'Hand over'
+      : turn ? (p.folded ? 'You folded' : p.allIn ? 'You are all in' : 'Waiting for your turn')
       : solo ? 'Tap Deal to start' : 'Waiting for the deal');
-    if (p.folded && turn) status('You folded · ' + turn.name + "'s turn");
+    $('tableStatus').textContent = o ? 'Your turn' : turn ? turn.name + "'s turn"
+      : view.results ? view.results.map(r => (r.seat === p.seat ? 'You win ' : r.name + ' wins ') + r.amount + (r.hand ? ' (' + r.hand.toLowerCase() + ')' : '')).join(' · ')
+      : 'Tap Deal to start';
     document.body.classList.toggle('my-turn', !!o);
     document.body.classList.toggle('won', !!won);
     if (won && old.phase !== 'showdown') sound('win', 200);
@@ -188,7 +195,14 @@
   $('cancel').onclick = () => { store.set('pd-last', { room: '' }); if (conn && conn.open) conn.send({ type: 'leave' }); setTimeout(home, 150); };
   keepAwake();
   if (!solo) return join();
-  document.body.classList.add('solo');
+  document.body.classList.add('solo', 'v-hand');
+  $('views').hidden = false;
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => {
+    peek(false);
+    document.body.classList.toggle('v-hand', b.dataset.view === 'hand');
+    document.body.classList.toggle('v-table', b.dataset.view === 'table');
+    for (const other of document.querySelectorAll('[data-view]')) other.classList.toggle('primary', other === b);
+  };
   $('opponents').hidden = false;
   $('next').onclick = () => conn.send({ type: 'deal' });
   const table = createSolo(solo, name, receive);
