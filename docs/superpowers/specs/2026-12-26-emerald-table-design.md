@@ -77,7 +77,8 @@ Multiplayer means two or more people. Maybe later: trivia with wagers. Not wante
   dealer does not.
 - History: every change to your balance, with when and why.
 - Leaderboard: the family's balances.
-- Dealer home: open the poker table, manage people.
+- Dealer home: the same style of list with the multiplayer games only (poker, blackjack, roulette, horse racing,
+  chess, Battleships), plus managing people.
 
 ## How it is built
 - The site stays static on GitHub Pages; phones still connect to the iPad as now.
@@ -98,7 +99,8 @@ Multiplayer means two or more people. Maybe later: trivia with wagers. Not wante
 
 Each new game in steps 3 to 5 gets its own short design before it is built.
 
-The web address stays as it is for now, so existing home-screen icons keep working.
+The app stays a Home Screen web app, not an App Store app. The web address stays as it is for now, so existing
+home-screen icons keep working.
 
 ## Testing
 Chip rules tested directly against the database functions (cap, top-up, repeats, two devices at once), the
