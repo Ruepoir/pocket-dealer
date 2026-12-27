@@ -17,6 +17,11 @@
   let view = null, lastSound = -1, chipTimer = null;
   const SHOW = { roulette: 4600, horses: 5500, blackjack: 700, higher: 700 }; // how long the action lasts before a result is out
   const note = text => { $('note').textContent = text || ''; };
+  /* Anything that would give the outcome away waits for the action on screen to finish. */
+  const afterAction = job => {
+    const wait = view && view.result ? Fx.left('result:' + view.round, SHOW[id] || 0) : 0;
+    if (wait) setTimeout(job, wait); else job();
+  };
 
   function render(send) {
     if (!view) return;
@@ -173,7 +178,7 @@
     function practise() {
       if (!today || today.won < today.cap) return;
       if (!free) { free = true; state.players[0].chips = PRACTICE; }
-      $('who').textContent = 'Daily limit reached: practice chips, nothing counts';
+      afterAction(() => { $('who').textContent = 'Daily limit reached: practice chips, nothing counts'; });
     }
     const owed = () => store.get('pd-pay'); // winnings the bank has not heard about yet
     const show = () => { view = Object.assign(rules.view(state, 'me'), { solo: true }); render(send); };
@@ -181,7 +186,7 @@
       const me = state.players[0];
       me.chips = r.available !== undefined ? r.available : r.balance;
       today = r;
-      $('who').textContent = 'Solo winnings today: ' + r.won + ' of ' + r.cap;
+      afterAction(() => { $('who').textContent = 'Solo winnings today: ' + r.won + ' of ' + r.cap; });
     };
     async function settleUp() {
       const due = owed();
@@ -190,7 +195,7 @@
         const r = await ask('solo_pay', { p_round: due.round, p_payout: due.payout });
         store.set('pd-pay', null);
         sync(r);
-        if (r.trimmed) note('You reached today’s winnings cap, so that win was trimmed.');
+        if (r.trimmed) afterAction(() => note('You reached today’s winnings cap, so that win was trimmed.'));
       } catch (e) { if (e.code !== 'offline') store.set('pd-pay', null); throw e; }
     }
     const stakeNow = (amount, ref) => ask('solo_start', { p_game: id, p_stake: amount, p_round: round, p_ref: ref });

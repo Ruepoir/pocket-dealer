@@ -92,6 +92,7 @@ const UI = (() => {
     return new RegExp('^' + kind + '-[a-z0-9]+$').test(worn) ? worn : '';
   }
   const SPIN = 4600;
+  let stopped = null; // redraws the table once the wheel is still
   function roulette(v, send, host, redraw) {
     const colour = Rules.roulette.colour;
     const spin = Art.node('spin', Art.wheel()), done = v.number !== null;
@@ -100,6 +101,14 @@ const UI = (() => {
       spin.style.setProperty('--end', end);
       Fx.play(spin, 'spin:' + v.round, 'going', SPIN);
     } else Fx.loop(spin, 'idle', 30000);
+    /* Until the wheel is still, chips read as they did before the spin and nobody can bet. */
+    const turning = done ? Fx.left('spin:' + v.round, SPIN) : 0;
+    clearTimeout(stopped);
+    if (turning) {
+      stopped = setTimeout(redraw, turning + 30);
+      const won = Object.fromEntries((v.result || []).map(r => [r.id, r.delta]));
+      v = Object.assign({}, v, { players: v.players.map(p => Object.assign({}, p, { chips: p.chips - (won[p.id] || 0) })) });
+    }
     /* One wheel, one ball: those who have bet take turns to lend theirs. */
     const bettors = v.players.map(p => p.id).filter(id => Object.keys(v.bets[id] || {}).length);
     const ballOf = bettors.length ? bettors[(done ? v.round - 1 : v.round) % bettors.length] : v.you;
@@ -107,19 +116,19 @@ const UI = (() => {
     const orbit = Art.node('orbit' + (done ? '' : ' waiting'), Art.ball(lookOf(v, ballOf, 'ball')));
     if (done) Fx.play(orbit, 'orbit:' + v.round, 'going', SPIN);
     else Fx.loop(orbit, 'idle', 3000);
-    const wheel = div('wheel', spin, orbit, el('i', 'marker'), done && Fx.play(el('div', 'ball ' + colour(v.number), String(v.number)), 'ball:' + v.round, 'fx-land', 500, SPIN - 200));
+    const wheel = div('wheel', spin, orbit, el('i', 'marker'), done && Fx.play(el('div', 'ball ' + colour(v.number), String(v.number)), 'ball:' + v.round, 'fx-land', 500, SPIN));
     const past = div('past', ...v.history.map((n, i) => i || !done ? el('span', colour(n), String(n)) : Fx.play(el('span', colour(n), String(n)), 'past:' + v.round, 'fx-pop', 400, SPIN)));
     const mineBets = v.bets[v.you] || {}, total = Object.values(mineBets).reduce((a, b) => a + b, 0);
     const controls = [];
     const spinText = v.round ? 'Spin again' : 'Spin';
     if (host) {
       controls.push(roster(v, p => el('div', 'muted', Object.entries(v.bets[p.id] || {}).map(([on, n]) => label(on) + ' ' + n).join(', '))));
-      controls.push(button(spinText, () => send({ type: 'spin' }), 'primary wide'),
+      controls.push(button(spinText, () => send({ type: 'spin' }), 'primary wide', !!turning),
         rigBox(v, 'Next spin', Array.from({ length: 37 }, (_, i) => [String(i), 'Land on ' + i]), number => send({ type: 'rig', number })));
     } else if (mine(v)) {
       const put = on => () => { if (!stake) return; sound('chip'); send({ type: 'bet', on, amount: stake }); };
       const cell = (on, text, cls) => {
-        const b = button(text, put(on), 'cell ' + (cls || ''));
+        const b = button(text, put(on), 'cell ' + (cls || ''), !!turning);
         const n = v.phase === 'bet' && mineBets[on];
         if (n) b.append(Fx.play(el('i', '', String(n)), 'cell:' + v.round + ':' + on + ':' + n, 'fx-drop', 450));
         return b;

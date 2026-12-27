@@ -519,6 +519,8 @@ async function soloChecks({ open, signIn, text, bank, home }) {
 
   await p.goto(home + 'game.html?g=roulette');
   await p.click('#stage .outside .cell.red');
+  const tells = async () => [await p.textContent('#chips'), await p.textContent('#who')];
+  const untold = await tells();
   await p.click('#stage button:has-text("Spin (")');
   await until('roulette round', async () => await rounds('roulette') === 1);
   await p.locator('.spin.going').waitFor();
@@ -527,9 +529,13 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   const spun = await p.locator('.spin').evaluate(n => n.getAnimations().map(a => [a.animationName, a.playState, a.currentTime - a.effect.getTiming().delay])); // how far in it is
   assert.ok(spun.some(([name, state, at]) => name === 'rolled' && state === 'running' && at > 700), 'the wheel carries on spinning after a redraw: ' + JSON.stringify(spun));
   assert.equal(await p.locator('.results').evaluate(n => getComputedStyle(n).opacity), '0', 'the result waits for the wheel');
+  assert.deepEqual(await tells(), untold, 'chips and winnings say nothing mid-spin');
+  assert.equal(await p.locator('.layout .cell:not([disabled])').count(), 0, 'no betting while the wheel turns');
   await p.screenshot({ path: '/tmp/shots/roulette-mid.png' });
   await p.waitForTimeout(4200);
   assert.equal(await p.locator('.results').evaluate(n => getComputedStyle(n).opacity), '1');
+  assert.notEqual(await p.textContent('#chips'), untold[0]);
+  assert.equal(await p.locator('.layout .cell[disabled]').count(), 0, 'betting opens again');
   await p.screenshot({ path: '/tmp/shots/roulette.png', fullPage: true });
 
   await p.goto(home + 'game.html?g=higher');
@@ -605,7 +611,14 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   await pad.click('#gameTitle');
   await pad.selectOption('#rig', '1'); // 1 is red
   let before = [await balance('Uma'), await balance('Vik')];
+  const stacks = () => pad.locator('#stage .roster .stack').allTextContents();
+  const unspun = await stacks(), before_a = await a.textContent('#chips');
   await stage(pad, 'Spin').click();
+  await pad.waitForTimeout(1500);
+  assert.deepEqual(await stacks(), unspun, 'the iPad keeps the old chip counts until the wheel stops');
+  assert.equal(await a.textContent('#chips'), before_a);
+  assert.ok(await stage(pad, 'Spin').isDisabled(), 'no second spin mid-spin');
+  await until('counts catch up', async () => String(await stacks()) !== String(unspun) && await a.textContent('#chips') !== before_a);
   await until('rigged spin paid', async () => await balance('Uma') === before[0] + 5 && await balance('Vik') === before[1] - 5);
 
   await room('horses');
