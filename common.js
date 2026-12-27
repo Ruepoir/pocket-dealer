@@ -64,7 +64,8 @@ function applyPrefs() {
   document.body.classList.toggle('four', p.fourColour);
   document.body.classList.toggle('still', !motion());
 }
-const motion = () => getPrefs().animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Only the switch in Settings turns movement off: a device-wide setting had been silently stopping it on some phones. */
+const motion = () => getPrefs().animations;
 
 /* ---- Chips ---- */
 const DENOMS = [1, 5, 25, 100, 500, 1000];

@@ -538,6 +538,37 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   assert.equal(await p.locator('.layout .cell[disabled]').count(), 0, 'betting opens again');
   await p.screenshot({ path: '/tmp/shots/roulette.png', fullPage: true });
 
+
+  /* Every chip value has its own design, in any set. */
+  const faces = await p.evaluate(() => ['', 'chips-common', 'chips-exclusive', 'chips-crown'].map(set => new Set([1, 5, 25, 100, 500, 1000].map(v => {
+    const c = chipEl(v, set); document.body.append(c);
+    const look = getComputedStyle(c, '::before').backgroundImage; c.remove(); return look;
+  })).size));
+  assert.deepEqual(faces, [6, 6, 6, 6]);
+  assert.deepEqual(await p.evaluate(() => [miniChip(''), Object.assign(chipEl(5), { className: 'chip c5 flying' })].map(c => {
+    document.body.append(c); const at = getComputedStyle(c).position; c.remove(); return at;
+  })), ['relative', 'fixed'], 'a mark is held by its own chip, and flying chips still fly');
+  /* Mythics move; Exclusives and crowns move much more. */
+  const moving = await p.evaluate(() => {
+    const box = document.createElement('div'); document.body.append(box);
+    const chip = id => { const c = chipEl(5, id); box.append(c); return getComputedStyle(c, '::after').animationName; };
+    const art = markup => { const d = Art.node('', markup); box.append(d); return [getComputedStyle(d.firstChild).animationName, d.querySelectorAll('.sparkle').length]; };
+    const plate = id => { const n = el('span', 'plate ' + id, 'Bea'); box.append(n); return getComputedStyle(n, '::after').animationName; };
+    const out = {
+      chips: ['chips-epic', 'chips-mythic', 'chips-mythic3', 'chips-exclusive', 'chips-crown'].map(chip),
+      plates: ['plate-mythic2', 'plate-exclusive', 'plate-crown'].map(plate),
+      art: [Art.ball('ball-epic'), Art.ball('ball-mythic'), Art.piece('chess-mythic2', 'k', true), Art.horse(0, 'horse-exclusive'), Art.ship('fleet-crown', 3)].map(art),
+    };
+    box.remove(); return out;
+  });
+  assert.deepEqual(moving.chips, ['none', 'mythic-sheen', 'mythic-sheen', 'top-halo', 'top-halo']);
+  assert.ok(moving.plates.every(n => n !== 'none'), String(moving.plates));
+  assert.deepEqual(moving.art.map(a => a[0]), ['none', 'mythic-art', 'mythic-art', 'top-art', 'top-art']);
+  assert.ok(moving.art[1][1] > 0 && moving.art[3][1] > moving.art[1][1], 'exclusives sparkle more than mythics: ' + JSON.stringify(moving.art));
+  /* A device set to reduce motion still animates; only the switch in Settings stops it. */
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await p.evaluate(() => { applyPrefs(); const c = chipEl(5, 'chips-mythic'); document.body.append(c); const n = getComputedStyle(c, '::after').animationName; c.remove(); return motion() && n; }), 'mythic-sheen');
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   await p.goto(home + 'game.html?g=higher');
   await p.click('#stage button.primary:has-text("turn a card")');
   await p.locator('#stage button:has-text("Higher"):not([disabled]), #stage button:has-text("Lower"):not([disabled])').first().click();
@@ -593,6 +624,17 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   const total = async () => await balance('Uma') + await balance('Vik');
   const settled = async () => (await bank.db.sql('select count(*)::int n from hands'))[0].n;
 
+  /* Sending chips from the leaderboard. */
+  await bank.db.sql("update people set balance = 2000 where name = 'Uma'");
+  const vik = await balance('Vik');
+  await a.goto(home + 'index.html');
+  await a.click('#openBoard');
+  await a.locator('#boardRows tr', { hasText: 'Vik' }).locator('button', { hasText: 'Send' }).click();
+  await a.fill('#sendAmount', '150');
+  await a.click('#sendForm button.primary');
+  await until('chips sent', async () => await balance('Vik') === vik + 150 && await balance('Uma') === 1850);
+  await text(a, '#pinNote', 'Sent 150 chips to Vik');
+  await a.screenshot({ path: '/tmp/shots/send.png' });
   await room('blackjack');
   for (const p of [a, b]) await stage(p, 'Place bet').click();
   await until('both bets', async () => (await pad.locator('#stage', { hasText: 'Bet 5' }).count()) === 1).catch(async e => { for (const [n, p] of [['pad', pad], ['a', a], ['b', b]]) console.log(n, p.url(), await p.textContent('body').then(x => x.replace(/\s+/g, ' ').slice(0, 400))); throw e; });
@@ -685,7 +727,7 @@ async function socialChecks({ open, signIn, text, bank, phoneSize }) {
   await nia.click('#openBoard');
   const row = nia.locator('#boardRows tr', { hasText: 'Wren' });
   await row.locator('.dot.on').waitFor();
-  assert.ok(await row.locator('button').evaluate(b => b.offsetHeight < 60), 'Challenge stays on one line');
+  assert.ok(await row.locator('button', { hasText: 'Challenge' }).evaluate(b => b.offsetHeight < 60), 'Challenge stays on one line');
   assert.equal(await row.locator('.chip.chips-epic').count(), 1, 'their chips are seen');
   assert.equal(await row.locator('.w-ship, .w-horse, .w-ball, .w-piece').count(), 4, 'and the rest of their looks');
   await nia.screenshot({ path: '/tmp/shots/board.png' });

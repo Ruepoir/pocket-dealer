@@ -152,7 +152,21 @@
   }
   const cells = (...texts) => { const tr = el('tr'); tr.append(...texts.map(t => el('td', '', t))); return tr; };
   let managed = null; // the player the dealer is editing
+  let sendTo = null, sendRef = null; // one reference per send, so a retry can't pay twice
+  $('sendForm').onsubmit = async e => {
+    e.preventDefault();
+    const amount = Math.floor(Number($('sendAmount').value)), to = sendTo;
+    if (!confirm('Send ' + amount + ' chips to ' + to.name + '?')) return;
+    try {
+      await Bank.call('send_chips', { p_token: getAccount().token, p_to: to.id, p_amount: amount, p_ref: sendRef });
+      $('sendForm').hidden = true;
+      await listBoard(false);
+      $('pinNote').textContent = 'Sent ' + amount + ' chips to ' + to.name;
+      showBalance(getAccount());
+    } catch (err) { $('pinNote').textContent = err.message; }
+  };
   $('openBoard').onclick = () => {
+    $('sendForm').hidden = true;
     const dealer = getAccount().role === 'dealer';
     $('boardName').textContent = dealer ? 'Players' : 'Leaderboard';
     $('manage').hidden = true;
@@ -169,7 +183,16 @@
         const go = el('button', 'small', 'Challenge');
         go.type = 'button';
         go.onclick = () => { $('boardDialog').close(); Social.make(r, chosen.id); };
-        const td = el('td'); td.append(go); tr.append(td);
+        const give = el('button', 'small', 'Send');
+        give.type = 'button';
+        give.onclick = () => {
+          sendTo = r; sendRef = crypto.randomUUID();
+          $('sendTo').textContent = 'Send chips to ' + r.name;
+          $('sendAmount').value = ''; $('pinNote').textContent = '';
+          $('sendForm').hidden = false;
+          $('sendAmount').focus();
+        };
+        const td = el('td'); td.append(go, give); tr.append(td);
       }
       if (dealer) {
         if (r.suspended) tr.firstChild.append(el('div', 'muted', 'Suspended'));

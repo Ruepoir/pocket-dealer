@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=26">
+<link rel="apple-touch-icon" href="icon.png?v=27">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -56,6 +56,12 @@
     <button type="button" id="closeBoard" class="x" aria-label="Close">×</button>
     <h2 id="boardName">Leaderboard</h2>
     <table><tbody id="boardRows"></tbody></table>
+    <form id="sendForm" hidden>
+      <h3 id="sendTo"></h3>
+      <label>Chips <input id="sendAmount" type="number" inputmode="numeric" min="1" max="1000000" required></label>
+      <p class="muted">You always keep at least 500.</p>
+      <button class="primary wide">Send chips</button>
+    </form>
     <div id="manage" hidden>
       <h3 id="managing"></h3>
       <form id="topForm">
@@ -164,19 +170,20 @@
     <button id="reset" class="danger wide">Sign out</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=26"></script>
-<script src="bank-config.js?v=26"></script>
-<script src="bank.js?v=26"></script>
-<script src="common.js?v=26"></script>
-<script src="fx.js?v=26"></script>
-<script src="art.js?v=26"></script>
-<script src="skins.js?v=26"></script>
-<script src="skins3.js?v=26"></script>
-<script src="skins4.js?v=26"></script>
-<script src="skins5.js?v=26"></script>
-<script src="games.js?v=26"></script>
-<script src="social.js?v=26"></script>
-<script src="start.js?v=26"></script>
-<script src="tutorial.js?v=26"></script>
+<script src="vendor/jsQR.js?v=27"></script>
+<script src="bank-config.js?v=27"></script>
+<script src="bank.js?v=27"></script>
+<script src="common.js?v=27"></script>
+<script src="fx.js?v=27"></script>
+<script src="art.js?v=27"></script>
+<script src="skins.js?v=27"></script>
+<script src="skins3.js?v=27"></script>
+<script src="skins4.js?v=27"></script>
+<script src="skins5.js?v=27"></script>
+<script src="looks.js?v=27"></script>
+<script src="games.js?v=27"></script>
+<script src="social.js?v=27"></script>
+<script src="start.js?v=27"></script>
+<script src="tutorial.js?v=27"></script>
 </body>
 </html>
