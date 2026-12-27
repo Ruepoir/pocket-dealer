@@ -433,7 +433,7 @@
     $('noteRow').hidden = Bot.isBot(p.id);
     $('noteText').value = '';
     $('rigRow').hidden = !RIGGING;
-    $('rigBtn').textContent = rigged === seat ? 'Cancel the good cards' : 'Good cards next hand';
+    $('rigBtn').textContent = rigged === seat ? 'Cancel the winning hand' : 'Winning hand next deal';
     $('seatDialog').returnValue = 'cancel';
     $('seatDialog').showModal();
   }

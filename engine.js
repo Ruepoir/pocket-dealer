@@ -193,15 +193,25 @@
     return n;
   }
 
-  /* The dealer's secret: a deck that gives this seat a pair of aces next hand. */
+  /* The dealer's secret: hole cards, flop, turn and river that make this seat the winner. They have
+     three of a kind or better by the flop, using their own cards. Decks are shuffled until one fits, so
+     the hand differs every time. */
   function riggedDeck(g, seat) {
-    const playing = g.players.filter(p => !p.leaving && canPlay(p)), k = playing.findIndex(p => p.seat === seat);
-    const deck = newDeck();
-    if (k < 0) return deck;
-    [deck.length - 1 - k, deck.length - 1 - playing.length - k].forEach((at, i) => {
-      const from = deck.indexOf('A' + 'sh'[i]);
-      [deck[at], deck[from]] = [deck[from], deck[at]];
-    });
+    const dealt = p => !p.leaving && (canPlay(p) || (g.settings.topUp && p.chips < g.settings.bb && !p.sitOut && !p.skip));
+    const playing = g.players.filter(dealt), n = playing.length, k = playing.findIndex(p => p.seat === seat);
+    let deck = newDeck();
+    if (k < 0 || n < 2) return deck;
+    for (let tries = 0; tries < 20000; tries++, deck = newDeck()) {
+      const card = at => deck[deck.length - 1 - at]; // cards are dealt from the end
+      const hole = i => [card(i), card(n + i)];
+      // The deal is two rounds, then a burn before the flop, the turn and the river.
+      const flop = [1, 2, 3].map(i => card(2 * n + i)), board = flop.concat(card(2 * n + 5), card(2 * n + 7));
+      const mine = hole(k), early = evaluate(mine.concat(flop));
+      const uses = mine[0][0] === mine[1][0] || flop.some(c => c[0] === mine[0][0] || c[0] === mine[1][0]);
+      if (early[0] < 3 || !uses) continue;
+      const best = evaluate(mine.concat(board));
+      if (playing.every((p, i) => i === k || compare(evaluate(hole(i).concat(board)), best) < 0)) break;
+    }
     return deck;
   }
 
