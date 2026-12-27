@@ -548,6 +548,17 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   assert.deepEqual(await p.evaluate(() => [miniChip(''), Object.assign(chipEl(5), { className: 'chip c5 flying' })].map(c => {
     document.body.append(c); const at = getComputedStyle(c).position; c.remove(); return at;
   })), ['relative', 'fixed'], 'a mark is held by its own chip, and flying chips still fly');
+  /* Each set colours its values from its own theme, not from the plain set. */
+  const paint = await p.evaluate(() => {
+    const sets = ['', 'common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'common2', 'uncommon2', 'rare2', 'epic2', 'legendary2', 'mythic2',
+      'common3', 'uncommon3', 'rare3', 'epic3', 'legendary3', 'mythic3', 'exclusive', 'crown'].map(n => n && 'chips-' + n);
+    return sets.map(set => [1, 5, 25, 100, 500, 1000].map(v => {
+      const c = chipEl(v, set); document.body.append(c);
+      const main = getComputedStyle(c).getPropertyValue('--chip').trim(); c.remove(); return main;
+    }));
+  });
+  for (const [i, colours] of paint.entries()) assert.equal(new Set(colours).size, 6, 'set ' + i + ': ' + colours);
+  assert.equal(new Set(paint.map(String)).size, paint.length, 'no two sets share a palette');
   /* Mythics move; Exclusives and crowns move much more. */
   const moving = await p.evaluate(() => {
     const box = document.createElement('div'); document.body.append(box);
