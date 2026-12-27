@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=22">
+<link rel="apple-touch-icon" href="icon.png?v=23">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -27,6 +27,7 @@
 
   <section id="home" hidden>
     <header><span><strong id="hello"></strong><br><span class="muted" id="roleName"></span></span><button id="openPrefs" class="small">Settings</button></header>
+    <div id="owe" role="status" hidden></div>
     <div id="bank">
       <div class="muted">Your chips</div>
       <div id="balance"></div>
@@ -65,6 +66,7 @@
         <label>New 4-digit password <input id="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required></label>
         <button class="wide">Set new password</button>
       </form>
+      <button type="button" id="settleTab" class="wide" hidden></button>
       <button type="button" id="suspend" class="wide">Suspend</button>
     </div>
     <p class="muted" id="pinNote"></p>
@@ -93,7 +95,7 @@
     <h2 id="payName"></h2>
     <p class="muted">How do you want to pay?</p>
     <button type="button" id="payChips" class="primary wide"></button>
-    <button type="button" id="payMoney" class="wide applepay"></button>
+    <button type="button" id="payMoney" class="wide"></button>
     <p class="muted" id="payNote" role="status"></p>
   </dialog>
 
@@ -162,19 +164,18 @@
     <button id="reset" class="danger wide">Sign out</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=22"></script>
-<script src="bank-config.js?v=22"></script>
-<script src="bank.js?v=22"></script>
-<script src="common.js?v=22"></script>
-<script src="fx.js?v=22"></script>
-<script src="art.js?v=22"></script>
-<script src="skins.js?v=22"></script>
-<script src="skins3.js?v=22"></script>
-<script src="skins4.js?v=22"></script>
-<script src="games.js?v=22"></script>
-<script src="social.js?v=22"></script>
-<script src="pay.js?v=22"></script>
-<script src="start.js?v=22"></script>
-<script src="tutorial.js?v=22"></script>
+<script src="vendor/jsQR.js?v=23"></script>
+<script src="bank-config.js?v=23"></script>
+<script src="bank.js?v=23"></script>
+<script src="common.js?v=23"></script>
+<script src="fx.js?v=23"></script>
+<script src="art.js?v=23"></script>
+<script src="skins.js?v=23"></script>
+<script src="skins3.js?v=23"></script>
+<script src="skins4.js?v=23"></script>
+<script src="games.js?v=23"></script>
+<script src="social.js?v=23"></script>
+<script src="start.js?v=23"></script>
+<script src="tutorial.js?v=23"></script>
 </body>
 </html>

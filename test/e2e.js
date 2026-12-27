@@ -419,8 +419,8 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.click('#openShop');
   await p.click('[data-tab=plate]');
   await p.click('[data-item=plate-common]');
-  await text(p, '#payNote', 'not switched on');
-  assert.ok(await p.locator('#payMoney').isDisabled(), 'no money button until a key is set');
+  await text(p, '#payMoney', 'to my tab');
+  assert.ok(await p.locator('#owe').isHidden(), 'nothing owed yet');
   await p.click('#payChips');
   await text(p, '#shopNote', 'Slate nameplate is yours');
   await p.click('[data-item=plate-common]');
@@ -443,28 +443,33 @@ async function shopChecks({ open, signIn, text, bank }) {
     assert.equal(new Set(looks).size, 19, 'every ' + kind + ' looks different');
     await p.locator('#shopItems').screenshot({ path: `/tmp/shots/tab-${kind}.png` });
   }
-  /* Paying with money: off to Stripe, back again, and the thing has arrived. */
-  bank.pay.key = 'sk_test_x';
-  await p.context().route('https://checkout.stripe.com/**', route => {
-    bank.pay.paid.add(route.request().url().split('/').pop());
-    route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${home}?paid=1')</script>` });
-  });
-  const home = p.url().split('?')[0];
+  /* Money goes on the family tab: the thing arrives at once and the debt shows at home. */
   await p.click('[data-tab=ball]');
-  await text(p, '.item.exclusive', '75,000 chips or £60.00');
   await p.locator('[data-item=ball-exclusive] >> xpath=..').screenshot({ path: '/tmp/shots/exclusive-ball.png' });
   await p.click('[data-item=ball-exclusive]');
-  await text(p, '#payNote', 'Test mode');
+  await text(p, '#payMoney', 'to my tab');
   await p.screenshot({ path: '/tmp/shots/pay.png' });
   await p.click('#payMoney');
-  await text(p, '#gift', 'Payment received: Heart of the Emerald');
-  await p.click('#openShop');
+  await text(p, '#shopNote', 'Heart of the Emerald is yours');
   await p.click('[data-tab=packs]');
   const had = Number((await p.locator('#shopChips').textContent()).split(' ')[0]);
   await p.click('[data-item=pack-1]');
   assert.ok(await p.locator('#payChips').isHidden(), 'chips are not bought with chips');
   await p.click('#payMoney');
-  await text(p, '#gift', 'Payment received: 1,000 chips');
+  await text(p, '#shopNote', '1,000 chips is yours');
+  await p.click('#closeShop');
+  await text(p, '#owe', 'You owe £61.00');
+  await p.screenshot({ path: '/tmp/shots/owe.png' });
+  const boss = await open();
+  await signIn(boss, 'Robin', '9999');
+  await boss.click('#openBoard');
+  await text(boss, '#boardRows', 'Owes £61.00');
+  await boss.locator('#boardRows tr', { hasText: 'Sam' }).locator('button').click();
+  await boss.click('#settleTab');
+  await text(boss, '#pinNote', 'Sam owes nothing now');
+  await p.reload();
+  await text(p, '#today', 'Day 1 streak');
+  assert.ok(await p.locator('#owe').isHidden(), 'settled');
   await p.click('#openShop');
   await text(p, '#shopChips', had + 1000 + ' chips');
   await p.click('[data-tab=chips]');

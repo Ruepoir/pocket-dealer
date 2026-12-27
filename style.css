@@ -766,5 +766,5 @@ button:active:not(:disabled) { scale: .95; }
   background: linear-gradient(105deg, #0000 35%, #fff9 50%, #0000 65%) 0 0 / 200% 100%, repeating-linear-gradient(60deg, #04372a 0 9px, #0a5a42 9px 18px); animation: sx-shine 2.2s linear infinite; }
 .item.exclusive { --rare: #35ffb4; border-color: transparent; background: linear-gradient(#072219, #03100b) padding-box, conic-gradient(from var(--sx), #ffe9a0, #19d98c, #f0bb3a, #35ffb4, #ffe9a0) border-box; box-shadow: 0 0 22px #2dffb077; animation: sx-turn 4s linear infinite; }
 .cost { font-size: 13px; font-weight: 700; padding: 0 6px; }
-.applepay { background: #000; color: #fff; border: 1px solid #fff5; }
+#owe { margin: 8px 0; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--brass-hi); background: #3a2400; color: #fff3d0; font-weight: 800; text-align: center; }
 #payDialog button.wide { margin-top: 10px; }

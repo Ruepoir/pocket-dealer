@@ -20,12 +20,10 @@ the project; chips and accounts are kept.
 6. Run `006-social.sql` (online status, challenges, notification sign-up).
 7. Deploy `functions/notify` with JWT verification off (it checks the caller itself), then run `007-reminders.sql` for the daily streak reminder.
 8. Run `008-third-cosmetics.sql` for the third set of shop looks.
-9. Run `009-store.sql`, and deploy `functions/pay` with JWT verification off (it checks the player itself).
+9. Run `009-store.sql`.
+10. Run `010-tab.sql`, then redeploy `functions/notify`.
 
-## Switching on payments (Apple Pay or card)
-1. An adult sets up the account at stripe.com (anyone under 18 needs a parent or guardian as the owner).
-2. In Stripe, copy the **test** secret key (it starts `sk_test_`).
-3. In Supabase: Edge Functions > Secrets > add `STRIPE_SECRET_KEY` with that key. Never put it in this folder,
-   in the app or in a chat.
-4. Try a purchase with Stripe's test card `4242 4242 4242 4242`, any future date and any 3 digits.
-5. When it works and Stripe has approved the account, replace the secret with the live key (`sk_live_`).
+## Money
+There are no card payments. Anything bought with money goes on the player's tab, shown on their home screen.
+When they pay you, open Players on the dealer account, Manage them, and mark it as paid. Phones with
+notifications switched on are reminded after a week, then weekly.

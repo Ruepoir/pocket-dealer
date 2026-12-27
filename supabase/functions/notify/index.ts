@@ -58,11 +58,17 @@ Deno.serve(async (req) => {
     if (!k.cron || req.headers.get('x-cron') !== k.cron) return reply({ error: 'no' }, 401);
     const hour = Number(london({ hour: '2-digit', hourCycle: 'h23' })), today = london({ year: 'numeric', month: '2-digit', day: '2-digit' });
     if (hour < 17 || hour > 20) return reply({ sent: 0 });
+    // The family tab: whoever has owed for a week is reminded, then weekly until the dealer marks it paid.
+    const { data: owing } = await db.rpc('tab_due');
+    let sent = 0;
+    for (const d of owing ?? []) {
+      const { data: phones } = await db.from('push_subs').select('*').eq('person', d.person);
+      sent += await send(phones ?? [], { title: 'Your tab', body: `You owe £${(d.pence / 100).toFixed(2)}. Pay the dealer when you can.`, tag: 'tab' });
+    }
     const { data: subs } = await db.from('push_subs').select('*').eq('reminders', true);
     const ids = [...new Set((subs ?? []).map((s) => s.person))];
-    if (!ids.length) return reply({ sent: 0 });
+    if (!ids.length) return reply({ sent });
     const { data: due } = await db.from('people').select('id, streak, streak_day, reminded_day, suspended').in('id', ids);
-    let sent = 0;
     for (const p of due ?? []) {
       if (p.suspended || p.streak_day === today || p.reminded_day === today) continue;
       await db.from('people').update({ reminded_day: today }).eq('id', p.id);

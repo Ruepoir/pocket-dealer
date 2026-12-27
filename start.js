@@ -1,6 +1,8 @@
 /* Home screen: account, chips, joining a lobby and settings. */
 (function () {
   const ROOM = /^[A-Z0-9]{6}$/;
+  const pounds = pence => '£' + (pence / 100).toFixed(2);
+  const PACKS = [{ id: 'pack-1', chips: 1000, pence: 100 }, { id: 'pack-5', chips: 6000, pence: 500 }, { id: 'pack-10', chips: 15000, pence: 1000 }];
   const linked = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); // came from a QR link
   let stream = null, scanTimer = null;
 
@@ -27,7 +29,8 @@
     $('openShop').hidden = !player;
     showGames(player);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-    if (player) { showBalance(account); Social.pulse(); collect(); }
+    showOwe(0);
+    if (player) { showBalance(account); Social.pulse(); askOwe(); }
   }
   function showGames(player) {
     $('games').replaceChildren(...GAMES.filter(g => player || g.multi).map(g => {
@@ -170,6 +173,7 @@
       }
       if (dealer) {
         if (r.suspended) tr.firstChild.append(el('div', 'muted', 'Suspended'));
+        if (r.owes) tr.firstChild.append(el('div', 'muted', 'Owes ' + pounds(r.owes)));
         const b = el('button', 'small', 'Manage');
         b.type = 'button';
         b.onclick = () => {
@@ -177,6 +181,8 @@
           $('managing').textContent = r.name;
           $('suspend').textContent = r.suspended ? 'Allow back in' : 'Suspend';
           $('newPin').value = ''; $('pinNote').textContent = '';
+          $('settleTab').hidden = !r.owes;
+          $('settleTab').textContent = 'Mark ' + pounds(r.owes || 0) + ' as paid';
           $('manage').hidden = false;
         };
         const td = el('td'); td.append(b); tr.append(td);
@@ -208,6 +214,10 @@
   }
   $('topForm').onsubmit = e => { e.preventDefault(); chips(1); };
   $('penalise').onclick = () => chips(-1);
+  $('settleTab').onclick = () => {
+    const owed = managed.owes, name = managed.name;
+    if (confirm('Has ' + name + ' paid you ' + pounds(owed) + '?')) act('tab_paid', { p_pence: owed }, () => name + ' owes nothing now.');
+  };
   $('suspend').onclick = () => {
     const on = !managed.suspended, name = managed.name;
     if (on && !confirm('Suspend ' + name + '? They are signed out and cannot play until you allow them back.')) return;
@@ -233,13 +243,13 @@
     $('shopChips').textContent = got.balance + ' chips to spend';
     wear(Object.fromEntries(got.items.filter(i => i.worn).map(i => [i.kind, i.id])));
     if (tab === 'packs') {
-      $('shopItems').replaceChildren(...Pay.packs.map(k => {
+      $('shopItems').replaceChildren(...PACKS.map(k => {
         const card = el('div', 'item r-uncommon'), art = el('div', 'stage-art'), go = el('button', 'small primary', 'Buy');
         art.append(chipStacks(k.chips));
         go.type = 'button';
         go.dataset.item = k.id;
         go.onclick = () => choose({ id: k.id, name: k.chips.toLocaleString('en-GB') + ' chips', pence: k.pence }, got.balance);
-        card.append(art, el('strong', '', k.chips.toLocaleString('en-GB') + ' chips'), el('div', 'cost', Pay.pounds(k.pence)), go);
+        card.append(art, el('strong', '', k.chips.toLocaleString('en-GB') + ' chips'), el('div', 'cost', pounds(k.pence)), go);
         return card;
       }));
       return;
@@ -265,7 +275,7 @@
         choose(i, got.balance);
       };
       row.append(art, el('strong', '', i.name), el('div', 'rarity', exclusive ? 'Exclusive ' + i.rarity : i.rarity),
-        ...(i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + Pay.pounds(i.pence))]), act);
+        ...(i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + pounds(i.pence))]), act);
       return row;
     }));
   }
@@ -277,14 +287,11 @@
     $('payChips').hidden = !thing.price;
     $('payChips').textContent = thing.price > balance ? 'Not enough chips (' + thing.price + ')' : 'Pay ' + thing.price + ' chips';
     $('payChips').disabled = thing.price > balance;
-    $('payMoney').textContent = (window.ApplePaySession ? 'Apple Pay or card, ' : 'Card, ') + Pay.pounds(thing.pence);
-    $('payMoney').disabled = true;
-    $('payNote').textContent = 'Checking payments…';
+    $('payMoney').textContent = 'Add ' + pounds(thing.pence) + ' to my tab';
+    $('payMoney').disabled = false;
+    $('payNote').textContent = 'Pay it back to the dealer later.';
+    thing.tabId = crypto.randomUUID(); // kept for this dialog, so pressing again after a lost reply counts once
     $('payDialog').showModal();
-    const state = await Pay.call({ action: 'status' });
-    if (buying !== thing) return;
-    $('payMoney').disabled = !state.ready;
-    $('payNote').textContent = !state.ready ? 'Money payments are not switched on yet.' : state.test ? 'Test mode: no real money is taken.' : '';
   }
   $('closePay').onclick = () => $('payDialog').close();
   $('payChips').onclick = async () => {
@@ -293,25 +300,31 @@
     if (await shopCall('buy', { p_item: thing.id })) listShop(thing.name + ' is yours.');
   };
   $('payMoney').onclick = async () => {
+    const thing = buying;
     $('payMoney').disabled = true;
-    $('payNote').textContent = 'Opening the payment page…';
-    const got = await Pay.call({ action: 'checkout', token: getAccount().token, ref: buying.id });
-    if (got.url && got.url.startsWith('https://')) { location.href = got.url; return; }
-    $('payMoney').disabled = false;
-    $('payNote').textContent = got.error === 'owned' ? 'You already own that.' : 'The payment page could not be opened. No money was taken.';
+    try {
+      const got = await Bank.call('tab_buy', { p_token: getAccount().token, p_ref: thing.id, p_id: thing.tabId });
+      $('payDialog').close();
+      showOwe(got.owe);
+      await listShop(got.name + ' is yours. ' + pounds(got.pence) + ' added to your tab.');
+      showBalance(getAccount());
+    } catch (e) {
+      if (e.code === 'not_signed_in') return signOut();
+      $('payNote').textContent = e.message;
+      $('payMoney').disabled = false;
+    }
   };
-  /* Anything paid for and not yet handed over arrives whenever the app is looked at, however they got back to it. */
-  async function collect() {
+  /* ---- The family tab ---- */
+  function showOwe(pence) {
+    $('owe').hidden = !pence;
+    $('owe').textContent = pence ? 'You owe ' + pounds(pence) : '';
+  }
+  async function askOwe() {
     const account = getAccount();
     if (!account || account.role !== 'player') return;
-    const got = await Pay.call({ action: 'collect', token: account.token });
-    if (!got.delivered || !got.delivered.length) return;
-    const say = 'Payment received: ' + got.delivered.join(', ');
-    $('gift').textContent = say;
-    showBalance(account);
-    if ($('shopDialog').open) listShop(say);
+    try { showOwe((await Bank.call('tab', { p_token: account.token })).pence); } catch (e) { /* the balance shows what is wrong */ }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('home').hidden) collect(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('home').hidden) askOwe(); });
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
     tab = b.dataset.tab;
     for (const other of document.querySelectorAll('[data-tab]')) other.setAttribute('aria-selected', String(other === b));
