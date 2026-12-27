@@ -29,7 +29,7 @@ test('the hand and the flop both help: at least three of a kind by the flop, usi
     playOut(g);
     const flop = g.board.slice(0, 3);
     assert.ok(Poker.evaluate(mine.concat(flop))[0] >= 3, mine + ' / ' + flop);
-    assert.ok(flop.some(c => mine.map(rank).includes(rank(c))) || mine[0][1] === mine[1][1], mine + ' / ' + flop);
+    assert.ok(flop.some(c => mine.map(rank).includes(rank(c))) || rank(mine[0]) === rank(mine[1]), mine + ' / ' + flop);
   }
 });
 

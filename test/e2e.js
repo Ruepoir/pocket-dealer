@@ -539,15 +539,14 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   await p.screenshot({ path: '/tmp/shots/roulette.png', fullPage: true });
 
 
-  /* Every chip value has its own design, in any set. */
-  const faces = await p.evaluate(() => ['', 'chips-common', 'chips-exclusive', 'chips-crown'].map(set => new Set([1, 5, 25, 100, 500, 1000].map(v => {
+  /* Values differ by colour alone: no shapes are laid over a set's design. */
+  assert.deepEqual(await p.evaluate(() => ['', 'chips-common', 'chips-exclusive', 'chips-crown'].flatMap(set => [1, 5, 25, 100, 500, 1000].map(v => {
     const c = chipEl(v, set); document.body.append(c);
-    const look = getComputedStyle(c, '::before').backgroundImage; c.remove(); return look;
-  })).size));
-  assert.deepEqual(faces, [6, 6, 6, 6]);
+    const mark = getComputedStyle(c, '::before').backgroundImage; c.remove(); return mark;
+  })).filter(mark => mark.includes('data:image/svg'))), []);
   assert.deepEqual(await p.evaluate(() => [miniChip(''), Object.assign(chipEl(5), { className: 'chip c5 flying' })].map(c => {
     document.body.append(c); const at = getComputedStyle(c).position; c.remove(); return at;
-  })), ['relative', 'fixed'], 'a mark is held by its own chip, and flying chips still fly');
+  })), ['relative', 'fixed'], 'a sheen is held by its own chip, and flying chips still fly');
   /* Each set colours its values from its own theme, not from the plain set. */
   const paint = await p.evaluate(() => {
     const sets = ['', 'common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'common2', 'uncommon2', 'rare2', 'epic2', 'legendary2', 'mythic2',
