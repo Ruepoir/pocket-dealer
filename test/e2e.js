@@ -428,6 +428,18 @@ async function shopChecks({ open, signIn, text, bank }) {
   const faces = await p.locator('#shopItems .swatch').evaluateAll(all => all.map(s => getComputedStyle(s.children[1]).backgroundImage));
   assert.ok(faces.length > 6, 'chip sets are listed');
   assert.equal(new Set(faces).size, faces.length, 'every chip set preview looks different');
+  for (const kind of ['chips', 'fleet', 'plate', 'horse', 'ball', 'chess']) {
+    await p.click(`[data-tab=${kind}]`);
+    await p.locator(`[data-item=${kind}-mythic3]`).waitFor();
+    const looks = await p.locator('#shopItems .stage-art').evaluateAll(all => all.map(art => [...art.querySelectorAll('*')].map(n => {
+      const c = getComputedStyle(n);
+      return n.tagName + c.backgroundImage + c.backgroundColor + c.borderColor + c.borderRadius + c.clipPath + (n.getAttribute('d') || '') + (n.getAttribute('fill') || '').replace(/url\(.*\)/, '');
+    }).join('|')));
+    assert.equal(looks.length, 18, kind + ' has three of each rarity');
+    assert.equal(new Set(looks).size, 18, 'every ' + kind + ' looks different');
+    await p.locator('#shopItems').screenshot({ path: `/tmp/shots/tab-${kind}.png` });
+  }
+  await p.click('[data-tab=chips]');
   await p.click('[data-item=chips-common]');
   await text(p, '[data-item=chips-common]', 'Wear');
   await p.click('[data-item=chips-common]');

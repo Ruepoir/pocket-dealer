@@ -38,11 +38,11 @@ test('the shop sells each thing once, only for chips held, and remembers what is
   const f = await family(), shop = () => f.db.rpc('shop', { p_token: f.asha }),
     buy = item => f.db.rpc('buy', { p_token: f.asha, p_item: item }), equip = (item, on) => f.db.rpc('equip', { p_token: f.asha, p_item: item, p_on: on });
   const items = (await shop()).items;
-  assert.equal(items.length, 72);
+  assert.equal(items.length, 108);
   const counts = {};
   for (const i of items) counts[i.kind + ' ' + i.rarity] = (counts[i.kind + ' ' + i.rarity] || 0) + 1;
   assert.deepEqual([...new Set(items.map(i => i.kind))].sort(), ['ball', 'chess', 'chips', 'fleet', 'horse', 'plate']);
-  assert.ok(Object.keys(counts).length === 36 && Object.values(counts).every(n => n === 2), 'two of each kind at each rarity');
+  assert.ok(Object.keys(counts).length === 36 && Object.values(counts).every(n => n === 3), 'three of each kind at each rarity');
   assert.deepEqual([...new Set(items.map(i => i.rarity))], ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic']);
   assert.ok(items.reduce((n, i) => n + i.price, 0) > 200000);
   assert.equal((await buy('plate-mythic')).error, 'short');

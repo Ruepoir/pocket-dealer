@@ -19,3 +19,4 @@ the project; chips and accounts are kept.
 
 6. Run `006-social.sql` (online status, challenges, notification sign-up).
 7. Deploy `functions/notify` with JWT verification off (it checks the caller itself), then run `007-reminders.sql` for the daily streak reminder.
+8. Run `008-third-cosmetics.sql` for the third set of shop looks.
