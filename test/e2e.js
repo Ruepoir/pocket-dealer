@@ -87,6 +87,7 @@ async function gameListChecks({ open, signIn, text, padSize }) {
   await asha.waitForSelector('#games .game');
   assert.equal(await asha.title(), 'Emerald Table');
   assert.equal(await asha.locator('#games .game').count(), 7);
+  await asha.waitForTimeout(900); // let the tiles finish arriving
   const thumb = await asha.locator('[data-game=poker] .thumb').boundingBox();
   const tutorial = asha.locator('[data-game=poker] >> text=Tutorial');
   const below = await tutorial.boundingBox();
@@ -425,13 +426,13 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.click('[data-tab=chips]');
   await p.click('[data-tab=chips]');
   await p.locator('[data-item=chips-common]').waitFor();
-  const faces = await p.locator('#shopItems .swatch').evaluateAll(all => all.map(s => getComputedStyle(s.children[1]).backgroundImage));
+  const faces = await p.evaluate(() => [...document.querySelectorAll('#shopItems .swatch')].map(s => getComputedStyle(s.children[1]).backgroundImage));
   assert.ok(faces.length > 6, 'chip sets are listed');
   assert.equal(new Set(faces).size, faces.length, 'every chip set preview looks different');
   for (const kind of ['chips', 'fleet', 'plate', 'horse', 'ball', 'chess']) {
     await p.click(`[data-tab=${kind}]`);
     await p.locator(`[data-item=${kind}-mythic3]`).waitFor();
-    const looks = await p.locator('#shopItems .stage-art').evaluateAll(all => all.map(art => [...art.querySelectorAll('*')].map(n => {
+    const looks = await p.evaluate(() => [...document.querySelectorAll('#shopItems .stage-art')].map(art => [...art.querySelectorAll('*')].map(n => {
       const c = getComputedStyle(n);
       return n.tagName + c.backgroundImage + c.backgroundColor + c.borderColor + c.borderRadius + c.clipPath + (n.getAttribute('d') || '') + (n.getAttribute('fill') || '').replace(/url\(.*\)/, '');
     }).join('|')));
@@ -476,7 +477,15 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   await p.click('#stage .outside .cell.red');
   await p.click('#stage button:has-text("Spin (")');
   await until('roulette round', async () => await rounds('roulette') === 1);
-  await p.locator('.ball').waitFor();
+  await p.locator('.spin.going').waitFor();
+  await p.waitForTimeout(900);
+  await p.click('#stage .tray .pick >> nth=0'); // redraws the screen halfway through the spin
+  const spun = await p.locator('.spin').evaluate(n => n.getAnimations().map(a => [a.animationName, a.playState, a.currentTime - a.effect.getTiming().delay])); // how far in it is
+  assert.ok(spun.some(([name, state, at]) => name === 'rolled' && state === 'running' && at > 700), 'the wheel carries on spinning after a redraw: ' + JSON.stringify(spun));
+  assert.equal(await p.locator('.results').evaluate(n => getComputedStyle(n).opacity), '0', 'the result waits for the wheel');
+  await p.screenshot({ path: '/tmp/shots/roulette-mid.png' });
+  await p.waitForTimeout(4200);
+  assert.equal(await p.locator('.results').evaluate(n => getComputedStyle(n).opacity), '1');
   await p.screenshot({ path: '/tmp/shots/roulette.png', fullPage: true });
 
   await p.goto(home + 'game.html?g=higher');
@@ -563,8 +572,15 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   await pad.selectOption('#rig', '2');
   before = [await balance('Uma'), await balance('Vik')];
   await stage(pad, 'Start the race').click();
+  await pad.waitForTimeout(1700);
+  assert.equal(await pad.locator('.horse.run').count(), 6, 'the horses are running');
+  await pad.screenshot({ path: '/tmp/shots/race-mid.png' });
+  assert.deepEqual(await pad.evaluate(() => {
+    const lane = document.querySelector('.lane.first');
+    return [getComputedStyle(lane).borderTopColor, getComputedStyle(lane.querySelector('b')).opacity, getComputedStyle(lane.querySelector('.win')).opacity];
+  }), ['rgba(0, 0, 0, 0)', '1', '0'], 'the winner is not given away mid-race');
   await until('race paid', async () => await balance('Uma') === before[0] + 5 && await balance('Vik') === before[1] - 5);
-  await pad.waitForTimeout(3500);
+  await pad.waitForTimeout(5000);
   await pad.screenshot({ path: '/tmp/shots/host-horses.png', fullPage: true });
 
   async function start(g) {
@@ -583,6 +599,7 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
     await until('turn', async () => (await p.locator('#stage', { hasText: 'Your turn' }).count()) === 1);
     await p.click(`.sq[data-sq="${sq(from)}"]`);
     await p.click(`.sq[data-sq="${sq(to)}"]`);
+    await p.locator(`.sq.moving[data-sq="${sq(to)}"]`).waitFor();
   }
   await until('checkmate paid', async () => await balance('Vik') === before[1] + 10);
   assert.equal(await total(), sum);
@@ -591,6 +608,7 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   await start('battleships');
   before = [await balance('Uma'), await balance('Vik')];
   await a.click('.sea.theirs .sq[data-sq="0"]');
+  await a.locator('.sea.theirs .sq.fx-hit, .sea.theirs .sq.fx-miss').waitFor();
   await until('their turn', async () => (await b.locator('#stage', { hasText: 'Your turn' }).count()) === 1);
   await b.screenshot({ path: '/tmp/shots/battleships.png', fullPage: true });
   b.removeAllListeners('dialog'); b.on('dialog', d => d.accept());

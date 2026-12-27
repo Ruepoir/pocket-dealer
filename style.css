@@ -663,3 +663,85 @@ dialog input[type=checkbox]:checked { background: #1c8c4e radial-gradient(circle
 .plate-epic3 { color: #ffe9c0; border: 2px solid #ff7a1f; border-radius: 14px 5px 16px 7px; text-shadow: 0 0 4px #000, 0 0 2px #000; box-shadow: 0 0 14px #ff5a1f; background: radial-gradient(ellipse at 20% 100%, #ffb02e, #0000 45%), radial-gradient(ellipse at 75% 0%, #ff4a12, #0000 45%), radial-gradient(ellipse at 90% 90%, #ff7a1f, #0000 35%), #240a05; }
 .plate-legendary3 { color: #fff; border: 3px solid #17130c; border-radius: 16px 16px 2px 2px; text-shadow: 0 0 3px #000, 0 1px 2px #000; box-shadow: 0 0 0 2px #e8c76a; background: repeating-linear-gradient(60deg, #0000 0 15px, #17130c 15px 17px), linear-gradient(90deg, #e0435a, #f2a93b 25%, #2fa86b 50%, #2f8fd8 75%, #8a4fd0); }
 .plate-mythic3 { color: #fff; border: 0; border-radius: 999px 999px 8px 8px; text-shadow: 0 0 5px #000, 0 0 3px #000; box-shadow: 0 -5px 16px #4dffc3aa, 0 4px 12px #b36bff88; background: linear-gradient(100deg, #0000 10%, #4dffc3cc 26%, #0000 40%, #38d6ffaa 58%, #0000 70%, #c86bffcc 86%, #0000), linear-gradient(#08142e, #10103a); }
+
+/* ---- Movement. --d is the delay Fx works out, so a redraw carries on where it was. ---- */
+.fx-pop { animation: fx-pop .5s cubic-bezier(.2,.8,.3,1.4) var(--d, 0ms) both; }
+.fx-bump { animation: fx-bump .3s ease-out var(--d, 0ms) both; }
+.fx-drop { animation: fx-drop .45s cubic-bezier(.3,1.5,.5,1) var(--d, 0ms) both; }
+.fx-deal { animation: fx-deal .55s cubic-bezier(.2,.8,.3,1.15) var(--d, 0ms) both; }
+.fx-flip { animation: fx-flip .6s ease-out var(--d, 0ms) both; }
+.fx-land { animation: fx-land .5s cubic-bezier(.2,.8,.3,1.5) var(--d, 0ms) both; }
+.fx-shake { animation: fx-shake .5s ease-in-out var(--d, 0ms) both; }
+.fx-shout-in { animation: fx-pop .7s cubic-bezier(.2,.8,.3,1.6) var(--d, 0ms) both; }
+@keyframes fx-pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes fx-bump { 40% { transform: scale(1.35); color: var(--brass-hi); } }
+@keyframes fx-drop { from { opacity: 0; transform: translateY(-46px) scale(1.25); } }
+@keyframes fx-deal { from { opacity: 0; transform: translate(60px, -180px) rotate(-160deg) scale(.5); } }
+@keyframes fx-flip { from { transform: perspective(500px) rotateY(180deg) scale(1.15); filter: brightness(.4); } }
+@keyframes fx-land { from { opacity: 0; scale: 2.4; } }
+@keyframes fx-shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+
+.spin.going { animation: rolled 4.6s cubic-bezier(.12,.62,.16,1) var(--d, 0ms) both; }
+.spin.idle { animation: spin 30s linear var(--d, 0ms) infinite; }
+.spin.going ~ .ball { animation: none; }
+.ball.fx-land { animation: fx-land .5s cubic-bezier(.2,.8,.3,1.5) var(--d, 0ms) both; }
+.orbit.going { animation: orbit 4.6s cubic-bezier(.15,.55,.25,1) var(--d, 0ms) both; }
+.orbit.going svg { animation: settle 4.6s ease-in var(--d, 0ms) both; }
+.orbit.waiting.idle { animation: spin 3s linear var(--d, 0ms) infinite reverse; }
+
+.hl.win .duo { animation: glow .5s ease-in-out .5s 4 alternate; border-radius: 16px; }
+.hl.lose .duo { animation: fx-shake .5s ease-in-out .55s; }
+.arrows.win, .arrows.lose { animation: fx-pop .5s ease-out .4s backwards; }
+
+.off { position: relative; height: 0; z-index: 5; text-align: center; font-family: var(--display); font-size: 40px; color: var(--brass-hi); text-shadow: 0 3px 8px #000; pointer-events: none; opacity: 0; }
+.off.fx-shout { animation: fx-shout 1.2s ease-out var(--d, 0ms) both; }
+@keyframes fx-shout { 0% { opacity: 0; transform: translateY(60px) scale(.3); } 30%, 70% { opacity: 1; transform: translateY(60px) scale(1.1); } 100% { opacity: 0; transform: translateY(40px) scale(1.4); } }
+.horse.run { left: max(0px, calc(var(--end) - var(--w, 72px))); animation: fx-race var(--t) linear var(--d, 0ms) both; }
+@keyframes fx-race { 0% { left: 0; } 33% { left: max(0px, calc((var(--end) - var(--w, 72px)) * var(--a))); } 66% { left: max(0px, calc((var(--end) - var(--w, 72px)) * var(--b))); } 100% { left: max(0px, calc(var(--end) - var(--w, 72px))); } }
+.horse.run .leg { animation: gallop .26s ease-in-out var(--d, 0ms) var(--steps) alternate; }
+.horse.run .leg.l2 { animation-direction: alternate-reverse; }
+.horse.run svg { animation: bob .26s ease-in-out var(--d, 0ms) var(--steps) alternate; }
+.horse.ready svg { animation: fx-ready .9s ease-in-out var(--d, 0ms) infinite; }
+@keyframes fx-ready { 50% { transform: translateY(-3px) rotate(-1.5deg); } }
+
+.chessboard .glyph { display: block; pointer-events: none; }
+.chessboard .sq.moving { overflow: visible; position: relative; z-index: 3; }
+.sq.moving > .piece, .sq.moving > .glyph { animation: fx-slide .45s cubic-bezier(.4,0,.2,1) var(--d, 0ms) both; }
+@keyframes fx-slide { from { transform: translate(var(--dx), var(--dy)) scale(1.1); } 60% { scale: 1.2; } }
+.chessboard .fx-drop { animation: fx-drop .45s cubic-bezier(.3,1.5,.5,1) var(--d, 0ms) both; }
+.chessboard .sq.chosen > * { animation: fx-ready .9s ease-in-out infinite; }
+
+.sea .sq.fx-hit, .sea .sq.fx-sunk { animation: fx-shake .5s ease-in-out var(--d, 0ms) both; z-index: 4; }
+.sea .sq.fx-hit::before, .sea .sq.fx-sunk::before, .sea .sq.fx-miss::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 3; animation: fx-ring .9s ease-out var(--d, 0ms) both; }
+.sea .sq.fx-hit::before, .sea .sq.fx-sunk::before { background: radial-gradient(circle, #fff 0 15%, #ffd23f 30%, #ff5a1f 50%, transparent 70%); }
+.sea .sq.fx-miss::before { border: 3px solid #dff6ff; box-shadow: 0 0 10px #8fe4ff, inset 0 0 8px #8fe4ff; }
+@keyframes fx-ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
+.hull.fx-sail { animation: fx-sail .9s cubic-bezier(.2,.8,.3,1.2) var(--d, 0ms) both; }
+.hull.fx-sink { animation: fx-sink .9s ease-in var(--d, 0ms) both; }
+@keyframes fx-sail { from { opacity: 0; transform: translateX(-60px) rotate(-6deg); } }
+@keyframes fx-sink { from { filter: none; transform: none; } 50% { transform: rotate(5deg) scale(1.05); filter: brightness(1.4); } }
+.sea .hull svg { animation: fx-swell 3.2s ease-in-out infinite alternate; }
+@keyframes fx-swell { to { transform: translateY(2px) rotate(.6deg); } }
+
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: fx-fall 2s cubic-bezier(.3,.4,.7,1) both; }
+@keyframes fx-fall { from { opacity: 1; } 85% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), 105vh) rotate(var(--t)) rotateY(var(--t)); } }
+
+/* Screens that are not rebuilt while you look at them. */
+dialog[open] { animation: fx-dialog .28s cubic-bezier(.2,.8,.3,1.2); }
+@keyframes fx-dialog { from { opacity: 0; transform: translateY(30px) scale(.94); } }
+#games > * { animation: rise .45s cubic-bezier(.2,.8,.3,1.2) backwards; }
+#games > :nth-child(2) { animation-delay: .06s; } #games > :nth-child(3) { animation-delay: .12s; } #games > :nth-child(4) { animation-delay: .18s; }
+#games > :nth-child(5) { animation-delay: .24s; } #games > :nth-child(6) { animation-delay: .3s; } #games > :nth-child(7) { animation-delay: .36s; }
+#shopItems > * { animation: fx-pop .35s ease-out backwards; }
+#shopItems > :nth-child(even) { animation-delay: .07s; }
+.item.r-legendary .stage-art > *, .item.r-mythic .stage-art > * { animation: fx-float 2.4s ease-in-out infinite alternate; }
+@keyframes fx-float { to { translate: 0 -6px; } }
+#boardRows tr { animation: rise .35s ease-out backwards; }
+button:active:not(:disabled) { scale: .95; }
+.still *, .still *::before, .still *::after { animation: none !important; }
+.still .off { display: none; }
+
+.lane .win { display: inline-block; white-space: pre; }
+.lane.first.fx-first { animation: fx-first .3s ease-out var(--d, 0ms) backwards; }
+@keyframes fx-first { from { border-color: transparent; box-shadow: none; } }

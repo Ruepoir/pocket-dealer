@@ -416,6 +416,7 @@
     if (ended) {
       const wait = waiting ? LINGER + 300 : 0; // let the last bet reach the pot first
       sound('win', 300 + wait);
+      Fx.confetti(500 + wait);
       for (const r of v.results || []) for (let i = 0; i < 8; i++) fly($('pot'), seatOf(r.seat), chipEl(DENOMS[1 + i % 4]), 350 + wait + i * 80, 600);
     }
   }

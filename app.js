@@ -14,7 +14,8 @@
   $('gameTitle').textContent = game.name;
   $('helpBtn').dataset.help = id;
   $('helpBtn').hidden = host;
-  let view = null, lastSound = -1;
+  let view = null, lastSound = -1, chipTimer = null;
+  const SHOW = { roulette: 4600, horses: 5500, blackjack: 700, higher: 700 }; // how long the action lasts before a result is out
   const note = text => { $('note').textContent = text || ''; };
 
   function render(send) {
@@ -25,11 +26,15 @@
     window.scrollTo(0, scroll);
     if (view.result && view.round !== lastSound) {
       const r = view.result.find(x => x.id === view.you);
-      if (r && r.delta > 0) sound('win', id === 'horses' ? 2000 : 100);
+      if (r && r.delta > 0) { const wait = SHOW[id] || 100; sound('win', wait); Fx.confetti(wait); }
     }
     lastSound = view.result ? view.round : lastSound;
     const me = view.players.find(p => p.id === view.you);
-    if (me) $('chips').textContent = me.chips + ' chips';
+    clearTimeout(chipTimer);
+    if (!me) return;
+    const showChips = () => { $('chips').textContent = me.chips + ' chips'; };
+    const wait = view.result ? Fx.left('result:' + view.round, SHOW[id] || 0) : 0; // not before the wheel stops
+    if (wait) chipTimer = setTimeout(showChips, wait); else showChips();
   }
   const ask = async (fn, args) => {
     try { return await Bank.call(fn, Object.assign({ p_token: account.token }, args)); }

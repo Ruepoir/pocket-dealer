@@ -153,7 +153,7 @@
       : 'Tap Deal to start';
     document.body.classList.toggle('my-turn', !!o);
     document.body.classList.toggle('won', !!won);
-    if (won && old.phase !== 'showdown') sound('win', 200);
+    if (won && old.phase !== 'showdown') { sound('win', 200); Fx.confetti(500); }
     renderCards(dealt && view.you.cards.length ? 'deal-in' : null);
     if (dealt && view.you.cards.length) { sound('card'); sound('card', 260); }
     if (solo) renderOpponents();

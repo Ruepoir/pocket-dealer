@@ -64,7 +64,7 @@
   }
   async function showBalance(account) {
     const put = (chips, note) => {
-      $('balance').textContent = chips === null ? '—' : chips;
+      if (chips === null) $('balance').textContent = '—'; else Fx.count($('balance'), chips);
       $('balance').classList.toggle('none', chips === null);
       $('stacks').replaceChildren(...(chips === null ? [] : [chipStacks(chips)]));
       $('bankNote').textContent = note;

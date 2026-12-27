@@ -1,6 +1,6 @@
 /* Draws each game from its view. `send` takes a move; who is looking decides what can be pressed. */
 const UI = (() => {
-  let stake = 0, spot = '', picked = null; // kept between redraws
+  let stake = 0, spot = '', picked = null, adds = 0; // kept between redraws
   const button = (label, onclick, cls, off) => {
     const b = el('button', cls || '', label);
     b.type = 'button'; b.onclick = onclick; b.disabled = !!off;
@@ -8,15 +8,21 @@ const UI = (() => {
   };
   const div = (cls, ...kids) => { const d = el('div', cls); d.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return d; };
   const line = text => el('p', 'say', text);
-  const cards = (list, cls) => div('cards ' + (cls || ''), ...list.map(c => c ? cardEl(c) : cardEl(null, true)));
+  const cards = (list, cls, key, seat = 0) => div('cards ' + (cls || ''), ...list.map((c, i) => {
+    const face = c ? cardEl(c) : cardEl(null, true);
+    if (!key) return face;
+    const turned = i < 2 && c && seat < 0 && i === 1; // the dealer's hidden card turning over
+    return Fx.play(face, key + ':' + i + ':' + JSON.stringify(c), turned ? 'fx-flip' : 'fx-deal', 550, i < 2 && !turned ? (i * 2 + Math.max(seat, 0)) * 200 : 0);
+  }));
   const nameOf = (v, id) => (v.players.find(p => p.id === id) || {}).name || 'Someone';
   const mine = v => v.players.find(p => p.id === v.you);
   const plateOf = (v, id) => { const p = v.players.find(x => x.id === id); return p && p.plate ? 'plate ' + p.plate : ''; };
   const signed = n => (n > 0 ? '+' : '') + n;
   const chipOf = (v, id) => miniChip(lookOf(v, id, 'chips'));
   const stackLine = (v, p) => { const d = el('div', 'stack'); d.append(chipOf(v, p.id), p.chips + ' chips'); return d; };
-  const results = v => v.result && div('results', ...v.result.map(r =>
-    line((r.id === v.you ? 'You' : nameOf(v, r.id)) + (r.delta > 0 ? ' won ' + r.delta : r.delta < 0 ? ' lost ' + -r.delta : (r.id === v.you ? ' get your' : ' gets their') + ' chips back'))));
+  const results = (v, wait = 0) => v.result && Fx.play(div('results', ...v.result.map(r =>
+    line((r.id === v.you ? 'You' : nameOf(v, r.id)) + (r.delta > 0 ? ' won ' + r.delta : r.delta < 0 ? ' lost ' + -r.delta : (r.id === v.you ? ' get your' : ' gets their') + ' chips back')))),
+    'result:' + v.round, 'fx-pop', 500, wait);
   const roster = (v, extra) => div('roster', ...v.players.map(p => div('seat', el('div', 'name ' + (p.plate ? 'plate ' + p.plate : ''), p.name), stackLine(v, p), extra(p))));
 
   /* Only ever drawn on the dealer's iPad. */
@@ -33,31 +39,31 @@ const UI = (() => {
   function stakeBox(v, redraw) {
     const top = Math.min(v.max || 1e6, mine(v).chips);
     stake = Math.max(0, Math.min(stake || Math.min(5, top), top));
-    return div('stakeBox', el('div', 'muted', 'Your stake'), el('strong', 'stakeSum', String(stake)),
+    return div('stakeBox', el('div', 'muted', 'Your stake'), adds ? Fx.play(el('strong', 'stakeSum', String(stake)), 'stake:' + adds, 'fx-bump', 300) : el('strong', 'stakeSum', String(stake)),
       div('tray', ...[1, 5, 25, 100].filter(n => n <= (v.max || 1e6)).map(n => {
-        const b = button('', () => { stake = Math.min(top, stake + n); sound('chip'); redraw(); }, 'pick', stake >= top);
+        const b = button('', () => { stake = Math.min(top, stake + n); adds++; sound('chip'); redraw(); }, 'pick', stake >= top);
         b.setAttribute('aria-label', 'Add ' + n); b.append(chipEl(n));
         return b;
       }), button('Clear', () => { stake = 0; redraw(); }, 'small')));
   }
 
   /* Chips lying on the felt: a small pile with the figure under it. */
-  const pot = (amount, note, set) => {
+  const pot = (amount, note, set, key) => {
     const spot = div('betspot' + (amount ? ' live' : ''));
-    if (amount) spot.append(chipStacks(amount, set));
+    if (amount) spot.append(Fx.play(chipStacks(amount, set), 'bet:' + key + ':' + amount, 'fx-drop', 450));
     spot.append(el('span', 'betfig', amount ? 'Bet ' + amount : note || ''));
     return spot;
   };
 
   function blackjack(v, send, host, redraw) {
     const dealer = div('zone', el('div', 'tag', v.dealer.length ? 'Dealer: ' + v.dealerTotal : 'Dealer'),
-      v.dealer.length ? cards(v.dealer) : div('cards', cardEl(), cardEl()));
+      v.dealer.length ? cards(v.dealer, '', 'bj:' + v.round + ':d', -1) : div('cards', cardEl(), cardEl()));
     const rules = div('felt-print', el('span', '', 'Blackjack pays 3 to 2'), el('small', '', 'Dealer stands on 17'));
     const hands = div('roster', ...v.hands.map((h, i) => div('seat hand' + (v.turn && v.turn.hand === i ? ' turn' : '') + (h.total > 21 ? ' bust' : ''),
-      cards(h.cards, 'small-cards'), el('div', 'name ' + plateOf(v, h.id), nameOf(v, h.id)),
+      cards(h.cards, 'small-cards', 'bj:' + v.round + ':' + i, i), el('div', 'name ' + plateOf(v, h.id), nameOf(v, h.id)),
       el('div', 'stack', h.total + (h.total > 21 ? ' bust' : '') + ' · bet ' + h.bet + (h.won === undefined ? '' : ' · ' + signed(h.won))))));
     const betting = v.phase !== 'play';
-    const waiting = betting && v.players.length ? roster(v, p => pot(v.phase === 'bet' && v.bets[p.id], 'no bet', lookOf(v, p.id, 'chips'))) : null;
+    const waiting = betting && v.players.length ? roster(v, p => pot(v.phase === 'bet' && v.bets[p.id], 'no bet', lookOf(v, p.id, 'chips'), v.round + ':' + p.id)) : null;
     const controls = [];
     if (host) {
       if (betting) controls.push(button(v.round ? 'Deal next hand' : 'Deal', () => send({ type: 'deal' }), 'primary wide'));
@@ -73,7 +79,7 @@ const UI = (() => {
         v.can.double && button('Double', () => send({ type: 'double' })), v.can.split && button('Split', () => send({ type: 'split' }))));
       else controls.push(line('Waiting for ' + nameOf(v, v.turn.id)));
     }
-    const table = div('felt-table bj', dealer, rules, v.hands.length ? hands : waiting, v.phase === 'done' && results(v));
+    const table = div('felt-table bj', dealer, rules, v.hands.length ? hands : waiting, v.phase === 'done' && results(v, 500));
     return div('game-blackjack', table, ...controls);
   }
 
@@ -85,23 +91,24 @@ const UI = (() => {
     const worn = id === v.you ? (store.get('pd-wearing') || {})[kind] : p && p.wearing && p.wearing[kind];
     return new RegExp('^' + kind + '-[a-z0-9]+$').test(worn) ? worn : '';
   }
-  let spunRound = -1; // so the wheel turns once for each spin, not on every redraw
+  const SPIN = 4600;
   function roulette(v, send, host, redraw) {
     const colour = Rules.roulette.colour;
     const spin = Art.node('spin', Art.wheel()), done = v.number !== null;
     if (done) {
       const end = Art.turnTo(v.number) + 'deg';
       spin.style.setProperty('--end', end);
-      spin.classList.add(spunRound === v.round ? 'stopped' : 'going');
-      spunRound = v.round;
-    }
+      Fx.play(spin, 'spin:' + v.round, 'going', SPIN);
+    } else Fx.loop(spin, 'idle', 30000);
     /* One wheel, one ball: those who have bet take turns to lend theirs. */
     const bettors = v.players.map(p => p.id).filter(id => Object.keys(v.bets[id] || {}).length);
     const ballOf = bettors.length ? bettors[(done ? v.round - 1 : v.round) % bettors.length] : v.you;
     /* The ball ends at the top, in the pocket the wheel has turned there. */
-    const orbit = Art.node('orbit' + (done ? (spin.classList.contains('going') ? ' going' : '') : ' waiting'), Art.ball(lookOf(v, ballOf, 'ball')));
-    const wheel = div('wheel', spin, orbit, el('i', 'marker'), done && el('div', 'ball ' + colour(v.number), String(v.number)));
-    const past = div('past', ...v.history.map(n => el('span', colour(n), String(n))));
+    const orbit = Art.node('orbit' + (done ? '' : ' waiting'), Art.ball(lookOf(v, ballOf, 'ball')));
+    if (done) Fx.play(orbit, 'orbit:' + v.round, 'going', SPIN);
+    else Fx.loop(orbit, 'idle', 3000);
+    const wheel = div('wheel', spin, orbit, el('i', 'marker'), done && Fx.play(el('div', 'ball ' + colour(v.number), String(v.number)), 'ball:' + v.round, 'fx-land', 500, SPIN - 200));
+    const past = div('past', ...v.history.map((n, i) => i || !done ? el('span', colour(n), String(n)) : Fx.play(el('span', colour(n), String(n)), 'past:' + v.round, 'fx-pop', 400, SPIN)));
     const mineBets = v.bets[v.you] || {}, total = Object.values(mineBets).reduce((a, b) => a + b, 0);
     const controls = [];
     const spinText = v.round ? 'Spin again' : 'Spin';
@@ -114,7 +121,7 @@ const UI = (() => {
       const cell = (on, text, cls) => {
         const b = button(text, put(on), 'cell ' + (cls || ''));
         const n = v.phase === 'bet' && mineBets[on];
-        if (n) b.append(el('i', '', String(n)));
+        if (n) b.append(Fx.play(el('i', '', String(n)), 'cell:' + v.round + ':' + on + ':' + n, 'fx-drop', 450));
         return b;
       };
       const outside = (from, to, cls) => div('outside ' + cls, ...OUTSIDE.slice(from, to).map(([on, text]) => cell(on, text, on)));
@@ -125,17 +132,17 @@ const UI = (() => {
       if (v.phase === 'bet' && total) controls.push(div('row', button('Clear bets', () => send({ type: 'clear' }), 'small'),
         v.solo && button('Spin (' + total + ' bet)', () => send({ type: 'spin' }), 'primary')));
     }
-    return div('game-roulette', wheel, !v.solo && bettors.length && line((ballOf === v.you ? 'Your' : nameOf(v, ballOf) + '\u2019s') + ' ball'), past, v.phase === 'done' && results(v), ...controls);
+    return div('game-roulette', wheel, !v.solo && bettors.length && line((ballOf === v.you ? 'Your' : nameOf(v, ballOf) + '\u2019s') + ' ball'), past, v.phase === 'done' && results(v, SPIN), ...controls);
   }
   const label = on => on[0] === 'n' ? 'No. ' + on.slice(1) : on[0] === 'c' ? 'Column ' + on[1] : (OUTSIDE.find(o => o[0] === on) || [on, on])[1];
 
   function higher(v, send, host, redraw) {
-    const card = v.card ? cardEl(v.card) : cardEl(null, true);
-    const next = v.next ? enter(cardEl(v.next), 'flip') : el('div', 'card empty', '?');
+    const card = v.card ? Fx.play(cardEl(v.card), 'hl:' + JSON.stringify(v.card), 'fx-deal', 500) : cardEl(null, true);
+    const next = v.next ? Fx.play(cardEl(v.next), 'hln:' + JSON.stringify([v.card, v.next]), 'fx-flip', 600) : el('div', 'card empty', '?');
     const arrow = v.next ? (v.result && v.result[0].delta > 0 ? 'win' : 'lose') : '';
-    const table = div('felt-table hl', div('pile-deck', cardEl(null, true)),
+    const table = div('felt-table hl ' + arrow, div('pile-deck', cardEl(null, true)),
       div('duo', div('slot', el('div', 'tag', 'This card'), card), el('div', 'arrows ' + arrow, '⇅'), div('slot', el('div', 'tag', 'Next card'), next)),
-      v.phase === 'done' && results(v));
+      v.phase === 'done' && results(v, 600));
     const controls = [];
     if (v.phase === 'play') {
       const call = (dir, word, mark) => button('', () => send({ type: 'guess', dir }), 'call-' + dir, !v.back[dir]);
@@ -147,20 +154,32 @@ const UI = (() => {
     return div('game-higher', table, ...controls);
   }
 
-  let racedRound = -1;
+  const RACE = 6000;
   function horses(v, send, host, redraw) {
-    const done = v.phase === 'done', live = done && racedRound !== v.round;
-    if (done) racedRound = v.round;
+    const done = v.phase === 'done';
     const track = div('track', ...v.names.map((name, i) => {
       const place = done ? v.order.indexOf(i) : -1;
       /* A horse wears the look of whoever backed it: yours first, then the first backer's. */
       const on = Object.entries(v.bets).filter(([, b]) => b.horse === i).map(([id]) => id);
       if (!host && picked === i && v.phase === 'bet') on.push(v.you);
       const owner = on.includes(v.you) ? v.you : on[0];
-      const horse = Art.node('horse' + (done ? (live ? ' run' : ' home') : ''), Art.horse(i, owner === undefined ? '' : lookOf(v, owner, 'horse')));
-      if (done) { horse.style.setProperty('--end', (100 - place * 8) + '%'); horse.style.animationDuration = (2.2 + place * 0.3) + 's'; }
+      const horse = Art.node('horse' + (done ? ' home' : ''), Art.horse(i, owner === undefined ? '' : lookOf(v, owner, 'horse')));
+      if (done) {
+        /* Each horse has its own pace, so the lead changes on the way; the finishing order is what was decided. */
+        const time = RACE - 1100 + place * 220, surge = k => (v.round * 7 + i * 13 + k * 5) % 11;
+        horse.style.setProperty('--end', (100 - place * 8) + '%');
+        horse.style.setProperty('--a', (.14 + surge(1) * .012).toFixed(3));
+        horse.style.setProperty('--b', (.45 + surge(2) * .022).toFixed(3));
+        horse.style.setProperty('--t', time + 'ms');
+        horse.style.setProperty('--steps', Math.round(time / 260));
+        Fx.play(horse, 'race:' + v.round + ':' + i, 'run', time, 700);
+      } else Fx.loop(horse, 'ready', 900);
       const backers = v.phase === 'bet' || done ? Object.entries(v.bets).filter(([, b]) => b.horse === i).map(([id, b]) => nameOf(v, id) + ' ' + b.amount) : [];
-      const lane = div('lane' + (place === 0 ? ' first' : ''), el('b', '', name + (place === 0 ? ' wins!' : '')), el('small', '', backers.join(', ')), div('course', horse));
+      /* Nothing marks the winner until it is past the post. */
+      const title = el('b', '', name);
+      if (place === 0) title.append(Fx.play(el('span', 'win', ' wins!'), 'won:' + v.round, 'fx-pop', 500, RACE - 500));
+      const lane = div('lane' + (place === 0 ? ' first' : ''), title, el('small', '', backers.join(', ')), div('course', horse));
+      if (place === 0) Fx.play(lane, 'first:' + v.round, 'fx-first', 300, RACE - 500);
       if (!host && mine(v)) {
         lane.classList.add('pickable');
         if (picked === i) lane.classList.add('chosen');
@@ -179,7 +198,7 @@ const UI = (() => {
         () => send({ type: 'bet', horse: picked, amount: stake }), 'primary wide', picked === null || !stake),
         bet && line('You backed ' + v.names[bet.horse] + ' with ' + bet.amount));
     }
-    return div('game-horses', el('div', 'marquee', pool ? 'Pot ' + pool : 'The Emerald Stakes'), track, done && results(v), ...controls);
+    return div('game-horses', el('div', 'marquee', pool ? 'Pot ' + pool : 'The Emerald Stakes'), done && Fx.play(el('div', 'off', 'They\u2019re off!'), 'off:' + v.round, 'fx-shout', 1200), track, done && results(v, RACE - 500), ...controls);
   }
 
   /* The parts chess and Battleships share: places, the agreed stake and the result. */
@@ -203,7 +222,7 @@ const UI = (() => {
     }
     if (v.phase === 'play') out.push(line(turnName === v.you ? 'Your turn' : nameOf(v, turnName) + "'s turn"));
     if (v.phase === 'done') {
-      out.push(line(v.winner === null ? v.over + ': a draw' : (v.winner === v.you ? 'You win' : nameOf(v, v.winner) + ' wins') + ' · ' + v.over), results(v));
+      out.push(Fx.play(line(v.winner === null ? v.over + ': a draw' : (v.winner === v.you ? 'You win' : nameOf(v, v.winner) + ' wins') + ' · ' + v.over), 'over:' + v.round + v.over, 'fx-shout-in', 700, 400), results(v, 900));
       if (v.challenge) out.push(button('Back to home', () => { location.href = 'index.html'; }, 'primary wide'));
       else if (!host && mine(v)) out.push(button('Play again', () => send({ type: 'again' }), 'primary wide'));
     }
@@ -220,7 +239,7 @@ const UI = (() => {
       /* Each side is drawn in its own player's set; without one, the usual symbols. */
       const white = !!p && p === p.toUpperCase();
       const art = p && Art.piece(lookOf(v, v.seats[white ? 0 : 1], 'chess'), p.toLowerCase(), white);
-      const b = button(p && !art ? PIECE[p.toLowerCase()] + '\uFE0E' : '', () => {
+      const b = button('', () => {
         if (to) {
           let promo;
           if (to[2]) promo = (prompt('Promote to: q (queen), r (rook), b (bishop) or n (knight)', 'q') || 'q').toLowerCase()[0];
@@ -232,7 +251,16 @@ const UI = (() => {
       }, 'sq ' + ((i % 8 + (i >> 3)) % 2 ? 'dark' : 'light') + (p ? (p === p.toUpperCase() ? ' white' : ' black') : '') +
         (spot === i ? ' chosen' : '') + (to ? ' target-sq' : '') + (v.last && v.last.includes(i) ? ' last' : ''));
       b.dataset.sq = i;
-      if (art) b.append(Art.node('piece', art));
+      const man = art ? Art.node('piece', art) : p ? el('span', 'glyph', PIECE[p.toLowerCase()] + '\uFE0E') : null;
+      if (man) {
+        b.append(man);
+        if (v.last && v.last[1] === i) {
+          const from = order.indexOf(v.last[0]), here = order.indexOf(i);
+          man.style.setProperty('--dx', (from % 8 - here % 8) * 100 + '%');
+          man.style.setProperty('--dy', ((from >> 3) - (here >> 3)) * 100 + '%');
+          Fx.play(b, 'move:' + v.board.join(), 'moving', 450);
+        } else if (!v.last) Fx.play(man, 'line:' + i + ':' + v.seats.join(), 'fx-drop', 450, (i % 8) * 60);
+      }
       if (p) b.setAttribute('aria-label', (p === p.toUpperCase() ? 'white ' : 'black ') + p.toLowerCase());
       return b;
     }));
@@ -240,7 +268,8 @@ const UI = (() => {
     const extra = v.phase === 'play' && seated && div('row', button(v.offer && v.offer !== v.you ? 'Accept draw' : v.offer ? 'Draw offered' : 'Offer draw', () => send({ type: 'draw' }), 'small', v.offer === v.you),
       button('Resign', () => { if (confirm('Give up this game?')) send({ type: 'resign' }); }, 'small danger'));
     const parts = duel(v, send, host, [board], null, v.seats[v.turn === 'w' ? 0 : 1]);
-    return div('game-chess', ...parts, v.phase === 'play' && v.check && line('Check!'), extra);
+    if (v.check && v.phase === 'play') Fx.play(board, 'check:' + v.board.join(), 'fx-shake', 500, 400);
+    return div('game-chess', ...parts, v.phase === 'play' && v.check && Fx.play(line('Check!'), 'said:' + v.board.join(), 'fx-shout-in', 700), extra);
   }
 
   /* Ships are straight runs of squares, so each can be drawn as one picture laid over them. */
@@ -265,12 +294,16 @@ const UI = (() => {
     const seated = v.seats.includes(v.you), set = lookOf(v, v.you, 'fleet');
     /* Each sea takes its owner's water, and their ships are drawn in their fleet. */
     const grid = (cls, paint, fire, ships, owner) => {
+      const whose = owner + ':' + cls + ':';
       const sea = div('sea ' + cls + ' ' + lookOf(v, owner, 'fleet'), ...[...Array(100).keys()].map(i => {
         const b = button('', () => fire(i), 'sq ' + paint(i), !fire);
         b.dataset.sq = i;
         b.style.gridArea = `${Math.floor(i / 10) + 1} / ${i % 10 + 1}`;
+        const shot = ['hit', 'miss', 'sunk'].find(k => paint(i).endsWith(k));
+        if (shot) Fx.play(b, whose + i + shot, 'fx-' + shot, 900);
         return b;
       }));
+      for (const [n, ship] of (ships || []).entries()) Fx.play(ship, whose + 'ship' + ship.style.gridArea, ship.classList.contains('wreck') ? 'fx-sink' : 'fx-sail', 900, ship.classList.contains('wreck') ? 300 : n * 120);
       sea.append(...(ships || []));
       return sea;
     };
