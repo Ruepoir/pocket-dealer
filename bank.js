@@ -15,6 +15,7 @@
     not_seated: 'That player is no longer at the table.',
     unbalanced: 'That hand did not add up.',
     short: 'Not enough chips for that.',
+    topup_only: 'Top-up chips are for betting only. You need more chips of your own for that.',
     keep_500: 'You have to keep at least 500 chips, so that is more than you can send.',
     bad_amount: 'Type how many chips to send.',
     no_player: 'That player cannot be sent chips.',

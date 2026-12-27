@@ -29,3 +29,5 @@ the project; chips and accounts are kept.
 There are no card payments. Anything bought with money goes on the player's tab, shown on their home screen.
 When they pay you, open Players on the dealer account, Manage them, and mark it as paid. Phones with
 notifications switched on are reminded after a week, then weekly.
+
+13. Run `013-topup.sql` in the SQL editor. It keeps weekly top-up chips apart: they can be bet, but not spent in the shop or sent.

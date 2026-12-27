@@ -645,6 +645,16 @@ async function rooms({ open, signIn, text, bank, home, padSize }) {
   await until('chips sent', async () => await balance('Vik') === vik + 150 && await balance('Uma') === 1850);
   await text(a, '#pinNote', 'Sent 150 chips to Vik');
   await a.screenshot({ path: '/tmp/shots/send.png' });
+  /* Top-up chips are shown apart, and the shop does not count them. */
+  await bank.db.sql("update people set topped = 500 where name = 'Uma'");
+  await a.goto(home + 'index.html');
+  await text(a, '#bankNote', '500 are top-up chips, for betting only');
+  await a.click('#openShop');
+  await text(a, '#shopChips', '1350 chips to spend · 500 top-up chips are for betting only');
+  assert.ok(await a.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#shopChips')); return r.getBoundingClientRect().right <= document.querySelector('#closeShop').getBoundingClientRect().left; }), 'the chip line stays clear of the close button');
+  await a.screenshot({ path: '/tmp/shots/topup-shop.png' });
+  await a.click('#closeShop');
+  await bank.db.sql("update people set topped = 0 where name = 'Uma'");
   await room('blackjack');
   for (const p of [a, b]) await stage(p, 'Place bet').click();
   await until('both bets', async () => (await pad.locator('#stage', { hasText: 'Bet 5' }).count()) === 1).catch(async e => { for (const [n, p] of [['pad', pad], ['a', a], ['b', b]]) console.log(n, p.url(), await p.textContent('body').then(x => x.replace(/\s+/g, ' ').slice(0, 400))); throw e; });

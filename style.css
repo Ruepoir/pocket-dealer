@@ -613,7 +613,7 @@ dialog input[type=checkbox]:checked { background: #1c8c4e radial-gradient(circle
 .game-battleships > button + button { margin-left: 8px; }
 .game-battleships > button.small { margin-top: 8px; }
 #shopDialog .shop-head h2 { white-space: nowrap; font-size: 25px; margin: 0; }
-#shopDialog #shopChips { font-size: 13px; text-align: right; }
+#shopDialog #shopChips { font-size: 13px; text-align: right; white-space: normal; min-width: 0; }
 .game-roulette { overflow-x: clip; }
 
 /* ---- Other players' looks, who is online, challenges ---- */

@@ -75,7 +75,8 @@
     put(null, 'Asking the bank…');
     try {
       const me = await Bank.call('daily', { p_token: account.token });
-      put(me.balance, me.available < me.balance ? (me.balance - me.available) + ' of them are on a table' : 'In the family bank');
+      put(me.balance, [me.available < me.balance ? (me.balance - me.available) + ' of them are on a table' : 'In the family bank',
+        me.topped && me.topped + ' are top-up chips, for betting only'].filter(Boolean).join(' · '));
       wear(me.wearing);
       $('today').textContent = 'Day ' + me.streak + ' streak · solo winnings today ' + me.won + ' of ' + me.cap;
       const had = (store.get('pd-best') || {})[account.name] || 0, fresh = LOOKS.filter(l => l.days > had && l.days <= me.best);
@@ -263,7 +264,7 @@
     const got = await shopCall('shop');
     if (!got) return;
     $('shopNote').textContent = say;
-    $('shopChips').textContent = got.balance + ' chips to spend';
+    $('shopChips').textContent = got.balance + ' chips to spend' + (got.topped ? ' · ' + got.topped + ' top-up chips are for betting only' : '');
     wear(Object.fromEntries([...got.items, ...got.crowns].filter(i => i.worn).map(i => [i.kind, i.id]))); // a crown look covers the rest
     if (tab === 'packs') {
       $('shopItems').replaceChildren(...PACKS.map(k => {

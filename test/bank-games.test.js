@@ -58,12 +58,6 @@ test('the shop sells each thing once, only for chips held, and remembers what is
   await equip('plate-common', false);
   assert.equal((await f.daily()).wearing.plate, undefined);
 });
-test('spending in the shop does not earn a top-up that week', async () => {
-  const f = await family();
-  await f.db.sql("update people set balance = 520 where name = 'Asha'");
-  await f.db.rpc('buy', { p_token: f.asha, p_item: 'chips-common' });
-  assert.equal((await f.daily()).topup, 0);
-});
 test('under 50 is raised to 500 once a week', async () => {
   const f = await family(), set = n => f.db.sql(`update people set balance = ${n} where name = 'Asha'`);
   await set(49);
