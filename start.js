@@ -237,7 +237,7 @@
       const art = el('div', 'stage-art');
       if (i.kind === 'chips') {
         const swatch = el('div', 'swatch ' + i.id);
-        swatch.append(chipEl(5), chipEl(100), chipEl(25));
+        swatch.append(chipEl(5, i.id), chipEl(100, i.id), chipEl(25, i.id));
         art.append(swatch);
       } else if (i.kind === 'fleet') art.append(Art.node('swatch sea-swatch ' + i.id, Art.ship(i.id, 3)));
       else if (i.kind === 'horse') art.append(Art.node('swatch turf-swatch', Art.horse(0, i.id)));
