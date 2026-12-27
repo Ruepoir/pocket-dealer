@@ -22,6 +22,7 @@ the project; chips and accounts are kept.
 8. Run `008-third-cosmetics.sql` for the third set of shop looks.
 9. Run `009-store.sql`.
 10. Run `010-tab.sql`, then redeploy `functions/notify`.
+11. Run `011-champion.sql`.
 
 ## Money
 There are no card payments. Anything bought with money goes on the player's tab, shown on their home screen.

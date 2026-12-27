@@ -241,7 +241,7 @@
     if (!got) return;
     $('shopNote').textContent = say;
     $('shopChips').textContent = got.balance + ' chips to spend';
-    wear(Object.fromEntries(got.items.filter(i => i.worn).map(i => [i.kind, i.id])));
+    wear(Object.fromEntries([...got.items, ...got.crowns].filter(i => i.worn).map(i => [i.kind, i.id]))); // a crown look covers the rest
     if (tab === 'packs') {
       $('shopItems').replaceChildren(...PACKS.map(k => {
         const card = el('div', 'item r-uncommon'), art = el('div', 'stage-art'), go = el('button', 'small primary', 'Buy');
@@ -254,9 +254,9 @@
       }));
       return;
     }
-    $('shopItems').replaceChildren(...got.items.filter(i => i.kind === tab).map(i => {
-      const exclusive = i.id.endsWith('-exclusive');
-      const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : '') + (exclusive ? ' exclusive' : ''));
+    $('shopItems').replaceChildren(...[...got.items, ...got.crowns].filter(i => i.kind === tab).map(i => {
+      const exclusive = i.id.endsWith('-exclusive'), crown = i.id.endsWith('-crown');
+      const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : '') + (exclusive ? ' exclusive' : '') + (crown ? ' crown' : ''));
       const art = el('div', 'stage-art');
       if (i.kind === 'chips') {
         const swatch = el('div', 'swatch ' + i.id);
@@ -267,15 +267,16 @@
       else if (i.kind === 'ball') art.append(Art.node('swatch ball-swatch', Art.ball(i.id)));
       else if (i.kind === 'chess') art.append(Art.node('swatch board-swatch', Art.piece(i.id, 'n', true) + Art.piece(i.id, 'k', false) + Art.piece(i.id, 'q', true) + Art.piece(i.id, 'p', false)));
       else art.append(el('div', 'plate ' + i.id, getAccount().name));
-      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy');
+      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : crown ? 'Locked' : 'Buy');
+      act.disabled = crown && !i.owned;
       act.type = 'button';
       act.dataset.item = i.id;
       act.onclick = async () => {
         if (i.owned) { if (await shopCall('equip', { p_item: i.id, p_on: !i.worn })) listShop(); return; }
         choose(i, got.balance);
       };
-      row.append(art, el('strong', '', i.name), el('div', 'rarity', exclusive ? 'Exclusive ' + i.rarity : i.rarity),
-        ...(i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + pounds(i.pence))]), act);
+      row.append(art, el('strong', '', i.name), el('div', 'rarity', exclusive ? 'Exclusive' : i.rarity),
+        ...(crown ? [el('div', 'cost', 'Only for #1 on the leaderboard')] : i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + pounds(i.pence))]), act);
       return row;
     }));
   }

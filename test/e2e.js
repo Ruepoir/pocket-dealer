@@ -439,10 +439,20 @@ async function shopChecks({ open, signIn, text, bank }) {
       const c = getComputedStyle(n);
       return n.tagName + c.backgroundImage + c.backgroundColor + c.borderColor + c.borderRadius + c.clipPath + (n.getAttribute('d') || '') + (n.getAttribute('fill') || '').replace(/url\(.*\)/, '');
     }).join('|')));
-    assert.equal(looks.length, 19, kind + ' has three of each rarity and an exclusive');
-    assert.equal(new Set(looks).size, 19, 'every ' + kind + ' looks different');
+    assert.equal(looks.length, 20, kind + ' has three of each rarity, an exclusive and a crown');
+    assert.equal(new Set(looks).size, 20, 'every ' + kind + ' looks different');
     await p.locator('#shopItems').screenshot({ path: `/tmp/shots/tab-${kind}.png` });
   }
+  /* The crown look sits last, locked to everyone but whoever is alone at the top. */
+  assert.equal(await p.locator('[data-item=chess-crown]').textContent(), 'Locked');
+  await bank.db.sql("update people set balance = 900000 where name = 'Sam'");
+  await p.click('[data-tab=plate]');
+  await text(p, '[data-item=plate-crown]', 'Take off');
+  await p.screenshot({ path: '/tmp/shots/crown-shop.png' });
+  await bank.db.sql("update people set balance = 1500 where name = 'Sam'");
+  // Someone richer for the rest of this check, so the crown chips don't cover the ones being tried.
+  await bank.db.rpc('join_house', { p_code: 'EMERAD', p_name: 'Rex', p_pin: '2468' });
+  await bank.db.sql("update people set balance = 500000 where name = 'Rex'");
   /* Money goes on the family tab: the thing arrives at once and the debt shows at home. */
   await p.click('[data-tab=ball]');
   await p.locator('[data-item=ball-exclusive] >> xpath=..').screenshot({ path: '/tmp/shots/exclusive-ball.png' });
@@ -489,6 +499,7 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.click('#closeShop');
   await text(p, '#balance', '2000');
   await p.screenshot({ path: '/tmp/shots/home.png', fullPage: true });
+  await bank.db.sql("delete from people where name = 'Rex'");
 }
 async function soloChecks({ open, signIn, text, bank, home }) {
   const p = await open();
