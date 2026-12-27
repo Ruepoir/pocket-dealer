@@ -27,7 +27,7 @@
     $('openShop').hidden = !player;
     showGames(player);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-    if (player) { showBalance(account); Social.pulse(); }
+    if (player) { showBalance(account); Social.pulse(); collect(); }
   }
   function showGames(player) {
     $('games').replaceChildren(...GAMES.filter(g => player || g.multi).map(g => {
@@ -232,8 +232,21 @@
     $('shopNote').textContent = say;
     $('shopChips').textContent = got.balance + ' chips to spend';
     wear(Object.fromEntries(got.items.filter(i => i.worn).map(i => [i.kind, i.id])));
+    if (tab === 'packs') {
+      $('shopItems').replaceChildren(...Pay.packs.map(k => {
+        const card = el('div', 'item r-uncommon'), art = el('div', 'stage-art'), go = el('button', 'small primary', 'Buy');
+        art.append(chipStacks(k.chips));
+        go.type = 'button';
+        go.dataset.item = k.id;
+        go.onclick = () => choose({ id: k.id, name: k.chips.toLocaleString('en-GB') + ' chips', pence: k.pence }, got.balance);
+        card.append(art, el('strong', '', k.chips.toLocaleString('en-GB') + ' chips'), el('div', 'cost', Pay.pounds(k.pence)), go);
+        return card;
+      }));
+      return;
+    }
     $('shopItems').replaceChildren(...got.items.filter(i => i.kind === tab).map(i => {
-      const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : ''));
+      const exclusive = i.id.endsWith('-exclusive');
+      const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : '') + (exclusive ? ' exclusive' : ''));
       const art = el('div', 'stage-art');
       if (i.kind === 'chips') {
         const swatch = el('div', 'swatch ' + i.id);
@@ -244,19 +257,61 @@
       else if (i.kind === 'ball') art.append(Art.node('swatch ball-swatch', Art.ball(i.id)));
       else if (i.kind === 'chess') art.append(Art.node('swatch board-swatch', Art.piece(i.id, 'n', true) + Art.piece(i.id, 'k', false) + Art.piece(i.id, 'q', true) + Art.piece(i.id, 'p', false)));
       else art.append(el('div', 'plate ' + i.id, getAccount().name));
-      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy for ' + i.price);
+      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : 'Buy');
       act.type = 'button';
       act.dataset.item = i.id;
-      act.disabled = !i.owned && i.price > got.balance;
       act.onclick = async () => {
         if (i.owned) { if (await shopCall('equip', { p_item: i.id, p_on: !i.worn })) listShop(); return; }
-        if (!confirm('Buy ' + i.name + ' for ' + i.price + ' chips?')) return;
-        if (await shopCall('buy', { p_item: i.id })) listShop(i.name + ' is yours.');
+        choose(i, got.balance);
       };
-      row.append(art, el('strong', '', i.name), el('div', 'rarity', i.rarity), act);
+      row.append(art, el('strong', '', i.name), el('div', 'rarity', exclusive ? 'Exclusive ' + i.rarity : i.rarity),
+        ...(i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + Pay.pounds(i.pence))]), act);
       return row;
     }));
   }
+  /* ---- Choosing how to pay ---- */
+  let buying = null;
+  async function choose(thing, balance) {
+    buying = thing;
+    $('payName').textContent = thing.name;
+    $('payChips').hidden = !thing.price;
+    $('payChips').textContent = thing.price > balance ? 'Not enough chips (' + thing.price + ')' : 'Pay ' + thing.price + ' chips';
+    $('payChips').disabled = thing.price > balance;
+    $('payMoney').textContent = (window.ApplePaySession ? 'Apple Pay or card, ' : 'Card, ') + Pay.pounds(thing.pence);
+    $('payMoney').disabled = true;
+    $('payNote').textContent = 'Checking payments…';
+    $('payDialog').showModal();
+    const state = await Pay.call({ action: 'status' });
+    if (buying !== thing) return;
+    $('payMoney').disabled = !state.ready;
+    $('payNote').textContent = !state.ready ? 'Money payments are not switched on yet.' : state.test ? 'Test mode: no real money is taken.' : '';
+  }
+  $('closePay').onclick = () => $('payDialog').close();
+  $('payChips').onclick = async () => {
+    const thing = buying;
+    $('payDialog').close();
+    if (await shopCall('buy', { p_item: thing.id })) listShop(thing.name + ' is yours.');
+  };
+  $('payMoney').onclick = async () => {
+    $('payMoney').disabled = true;
+    $('payNote').textContent = 'Opening the payment page…';
+    const got = await Pay.call({ action: 'checkout', token: getAccount().token, ref: buying.id });
+    if (got.url && got.url.startsWith('https://')) { location.href = got.url; return; }
+    $('payMoney').disabled = false;
+    $('payNote').textContent = got.error === 'owned' ? 'You already own that.' : 'The payment page could not be opened. No money was taken.';
+  };
+  /* Anything paid for and not yet handed over arrives whenever the app is looked at, however they got back to it. */
+  async function collect() {
+    const account = getAccount();
+    if (!account || account.role !== 'player') return;
+    const got = await Pay.call({ action: 'collect', token: account.token });
+    if (!got.delivered || !got.delivered.length) return;
+    const say = 'Payment received: ' + got.delivered.join(', ');
+    $('gift').textContent = say;
+    showBalance(account);
+    if ($('shopDialog').open) listShop(say);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('home').hidden) collect(); });
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
     tab = b.dataset.tab;
     for (const other of document.querySelectorAll('[data-tab]')) other.setAttribute('aria-selected', String(other === b));

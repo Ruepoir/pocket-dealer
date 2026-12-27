@@ -419,6 +419,9 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.click('#openShop');
   await p.click('[data-tab=plate]');
   await p.click('[data-item=plate-common]');
+  await text(p, '#payNote', 'not switched on');
+  assert.ok(await p.locator('#payMoney').isDisabled(), 'no money button until a key is set');
+  await p.click('#payChips');
   await text(p, '#shopNote', 'Slate nameplate is yours');
   await p.click('[data-item=plate-common]');
   await text(p, '[data-item=plate-common]', 'Take off');
@@ -436,12 +439,37 @@ async function shopChecks({ open, signIn, text, bank }) {
       const c = getComputedStyle(n);
       return n.tagName + c.backgroundImage + c.backgroundColor + c.borderColor + c.borderRadius + c.clipPath + (n.getAttribute('d') || '') + (n.getAttribute('fill') || '').replace(/url\(.*\)/, '');
     }).join('|')));
-    assert.equal(looks.length, 18, kind + ' has three of each rarity');
-    assert.equal(new Set(looks).size, 18, 'every ' + kind + ' looks different');
+    assert.equal(looks.length, 19, kind + ' has three of each rarity and an exclusive');
+    assert.equal(new Set(looks).size, 19, 'every ' + kind + ' looks different');
     await p.locator('#shopItems').screenshot({ path: `/tmp/shots/tab-${kind}.png` });
   }
+  /* Paying with money: off to Stripe, back again, and the thing has arrived. */
+  bank.pay.key = 'sk_test_x';
+  await p.context().route('https://checkout.stripe.com/**', route => {
+    bank.pay.paid.add(route.request().url().split('/').pop());
+    route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${home}?paid=1')</script>` });
+  });
+  const home = p.url().split('?')[0];
+  await p.click('[data-tab=ball]');
+  await text(p, '.item.exclusive', '75,000 chips or £60.00');
+  await p.locator('[data-item=ball-exclusive] >> xpath=..').screenshot({ path: '/tmp/shots/exclusive-ball.png' });
+  await p.click('[data-item=ball-exclusive]');
+  await text(p, '#payNote', 'Test mode');
+  await p.screenshot({ path: '/tmp/shots/pay.png' });
+  await p.click('#payMoney');
+  await text(p, '#gift', 'Payment received: Heart of the Emerald');
+  await p.click('#openShop');
+  await p.click('[data-tab=packs]');
+  const had = Number((await p.locator('#shopChips').textContent()).split(' ')[0]);
+  await p.click('[data-item=pack-1]');
+  assert.ok(await p.locator('#payChips').isHidden(), 'chips are not bought with chips');
+  await p.click('#payMoney');
+  await text(p, '#gift', 'Payment received: 1,000 chips');
+  await p.click('#openShop');
+  await text(p, '#shopChips', had + 1000 + ' chips');
   await p.click('[data-tab=chips]');
   await p.click('[data-item=chips-common]');
+  await p.click('#payChips');
   await text(p, '[data-item=chips-common]', 'Wear');
   await p.click('[data-item=chips-common]');
   await text(p, '[data-item=chips-common]', 'Take off');
@@ -454,7 +482,7 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.click('[data-item=plate-common]');
   await text(p, '[data-item=plate-common]', 'Wear');
   await p.click('#closeShop');
-  await text(p, '#balance', '1000');
+  await text(p, '#balance', '2000');
   await p.screenshot({ path: '/tmp/shots/home.png', fullPage: true });
 }
 async function soloChecks({ open, signIn, text, bank, home }) {

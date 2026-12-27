@@ -745,3 +745,26 @@ button:active:not(:disabled) { scale: .95; }
 .lane .win { display: inline-block; white-space: pre; }
 .lane.first.fx-first { animation: fx-first .3s ease-out var(--d, 0ms) backwards; }
 @keyframes fx-first { from { border-color: transparent; box-shadow: none; } }
+
+/* ---- The Emerald Sovereign collection ---- */
+@property --sx { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes sx-turn { to { --sx: 360deg; } }
+@keyframes sx-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: 1; } }
+@keyframes sx-pulse { from { opacity: .35; } to { opacity: 1; } }
+@keyframes sx-flap { from { transform: rotate(-9deg); } to { transform: rotate(12deg); } }
+@keyframes sx-spin { from { transform: rotate(-18deg) scaleX(1); } 50% { transform: rotate(18deg) scaleX(.55); } to { transform: rotate(-18deg) scaleX(1); } }
+@keyframes sx-shine { to { background-position: 200% 0, 0 0; } }
+.sx-twinkle { animation: sx-twinkle 1.8s ease-in-out infinite; }
+.sx-pulse { animation: sx-pulse 1s ease-in-out infinite alternate; }
+.sx-flap { animation: sx-flap .5s ease-in-out infinite alternate; }
+.sx-spin { animation: sx-spin 3s ease-in-out infinite; }
+.chip.chips-exclusive, .pile .chip.chips-exclusive { border-radius: 50%; clip-path: none; background: radial-gradient(circle, var(--chip) 0 27%, #fff0a8 29% 33%, #03201a 35% 50%, #0000 52%), repeating-conic-gradient(from var(--sx), #fff8 0 4deg, #0000 4deg 30deg), conic-gradient(from var(--sx), #ffe9a0, #19d98c, #04261b, #35ffb4, #f0bb3a, #ffe9a0); color: #fff; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 0 7px #2dffb0) drop-shadow(0 2px 2px #000a); box-shadow: inset 0 0 0 2px #fff0a8; animation: sx-turn 4s linear infinite; }
+.pile .chip.chips-exclusive { box-shadow: 0 4px 0 #0b6b4a, 0 5px 0 1px #f0bb3a; }
+.pile .chip.chips-exclusive:last-child span { color: #fff; text-shadow: 0 1px 2px #000; }
+.fleet-exclusive { --water: #0b6b52; --water-deep: #01140f; }
+.plate-exclusive { color: #fff6c8; border: 2px solid #f0bb3a; border-radius: 6px 18px; text-shadow: 0 1px 3px #000, 0 0 8px #000; box-shadow: 0 0 0 2px #03201a, 0 0 0 3px #35ffb4, 0 0 18px #2dffb0aa;
+  background: linear-gradient(105deg, #0000 35%, #fff9 50%, #0000 65%) 0 0 / 200% 100%, repeating-linear-gradient(60deg, #04372a 0 9px, #0a5a42 9px 18px); animation: sx-shine 2.2s linear infinite; }
+.item.exclusive { --rare: #35ffb4; border-color: transparent; background: linear-gradient(#072219, #03100b) padding-box, conic-gradient(from var(--sx), #ffe9a0, #19d98c, #f0bb3a, #35ffb4, #ffe9a0) border-box; box-shadow: 0 0 22px #2dffb077; animation: sx-turn 4s linear infinite; }
+.cost { font-size: 13px; font-weight: 700; padding: 0 6px; }
+.applepay { background: #000; color: #fff; border: 1px solid #fff5; }
+#payDialog button.wide { margin-top: 10px; }
