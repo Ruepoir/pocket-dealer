@@ -164,6 +164,8 @@ const Social = (() => {
   function announce() {
     if (showing || !queue.length) return;
     showing = true;
+    // A title can give a win away: it waits for the wheel to stop.
+    if (document.querySelector('.spin.going')) return void setTimeout(() => { showing = false; announce(); }, 500);
     const t = queue.shift(), card = el('div', 'toast'), words = el('div');
     card.setAttribute('role', 'status');
     words.append(el('small', '', 'Title earned'), el('strong', '', t.name));

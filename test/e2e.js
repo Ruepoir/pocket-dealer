@@ -519,7 +519,12 @@ async function shopChecks({ open, signIn, text, bank }) {
   await p.screenshot({ path: '/tmp/shots/titles.png' });
   await p.click('#closeTitles');
   await text(p, '#hello .title-tag', 'Window Shopper');
+  // A title can name a win, so none is announced while a wheel is still turning.
+  await p.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { id: 'fakeSpin', className: 'spin going' })));
   await bank.db.sql("insert into ledger (person, delta, reason) select id, 5, 'Chess challenge (won)' from people where name = 'Sam'");
+  await p.waitForTimeout(8000);
+  assert.equal(await p.locator('.toast').count(), 0, 'no title toast while a wheel turns');
+  await p.evaluate(() => document.getElementById('fakeSpin').remove());
   await text(p, '.toast', 'Pawn Pusher');
   await p.screenshot({ path: '/tmp/shots/toast.png' });
   await p.click('#openShop');
@@ -569,6 +574,7 @@ async function soloChecks({ open, signIn, text, bank, home }) {
   const spun = await p.locator('.spin').evaluate(n => n.getAnimations().map(a => [a.animationName, a.playState, a.currentTime - a.effect.getTiming().delay])); // how far in it is
   assert.ok(spun.some(([name, state, at]) => name === 'rolled' && state === 'running' && at > 700), 'the wheel carries on spinning after a redraw: ' + JSON.stringify(spun));
   assert.equal(await p.locator('.results').evaluate(n => getComputedStyle(n).opacity), '0', 'the result waits for the wheel');
+  assert.equal(await p.locator('.wheel > .ball').evaluate(n => getComputedStyle(n).opacity), '0', 'the winning number is not shown mid-spin');
   assert.deepEqual(await tells(), untold, 'chips and winnings say nothing mid-spin');
   assert.equal(await p.locator('.layout .cell:not([disabled])').count(), 0, 'no betting while the wheel turns');
   await p.screenshot({ path: '/tmp/shots/roulette-mid.png' });
