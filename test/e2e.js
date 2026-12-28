@@ -275,7 +275,7 @@ async function bankPageChecks({ open, signIn, text, bank, padSize }) {
 
   await asha.click('#openBoard');
   await asha.waitForSelector('#boardRows tr');
-  const rows = await asha.locator('#boardRows tr').evaluateAll(list => list.map(tr => tr.cells[0].querySelector('span').textContent + tr.cells[1].textContent));
+  const rows = await asha.locator('#boardRows tr').evaluateAll(list => list.map(tr => tr.cells[0].querySelector('.namecard .name').textContent + tr.cells[1].textContent));
   const want = await q("select name, balance from people where role = 'player' order by balance desc, name");
   assert.deepEqual(rows, want.map(r => r.name + r.balance));
 
@@ -414,7 +414,7 @@ async function dealerChecks({ open, signIn, text, bank, home, padSize }) {
 async function shopChecks({ open, signIn, text, bank }) {
   const p = await open();
   await signIn(p, 'Sam', '4321');
-  await text(p, '#today', 'Day 1 streak');
+  await text(p, '#streakDays', '1');
   await bank.db.sql("update people set balance = 2000 where name = 'Sam'");
   await p.click('#openShop');
   await p.click('[data-tab=plate]');
@@ -439,8 +439,8 @@ async function shopChecks({ open, signIn, text, bank }) {
       const c = getComputedStyle(n);
       return n.tagName + c.backgroundImage + c.backgroundColor + c.borderColor + c.borderRadius + c.clipPath + (n.getAttribute('d') || '') + (n.getAttribute('fill') || '').replace(/url\(.*\)/, '');
     }).join('|')));
-    assert.equal(looks.length, 20, kind + ' has three of each rarity, an exclusive and a crown');
-    assert.equal(new Set(looks).size, 20, 'every ' + kind + ' looks different');
+    assert.equal(looks.length, kind === 'plate' ? 22 : 21, kind + ' has three of each rarity, an exclusive, a crown and its title prizes');
+    assert.equal(new Set(looks).size, looks.length, 'every ' + kind + ' looks different');
     await p.locator('#shopItems').screenshot({ path: `/tmp/shots/tab-${kind}.png` });
   }
   /* The crown look sits last, locked to everyone but whoever is alone at the top. */
@@ -478,7 +478,7 @@ async function shopChecks({ open, signIn, text, bank }) {
   await boss.click('#settleTab');
   await text(boss, '#pinNote', 'Sam owes nothing now');
   await p.reload();
-  await text(p, '#today', 'Day 1 streak');
+  await text(p, '#streakDays', '1');
   assert.ok(await p.locator('#owe').isHidden(), 'settled');
   await p.click('#openShop');
   await text(p, '#shopChips', had + 1000 + ' chips');
@@ -500,6 +500,46 @@ async function shopChecks({ open, signIn, text, bank }) {
   await text(p, '#balance', '2000');
   await p.screenshot({ path: '/tmp/shots/home.png', fullPage: true });
   await bank.db.sql("delete from people where name = 'Rex'");
+
+  /* Chips can be swapped for others of the same worth, for nothing. */
+  await p.setViewportSize({ width: 390, height: 800 });
+  await p.click('#swapChips .change-chips');
+  await p.click('#exchange [data-value="1000"] [aria-label="As many 1000s as fit"]');
+  assert.equal(await p.locator('#exchange [data-value="1000"] strong').textContent(), '×2');
+  await p.screenshot({ path: '/tmp/shots/exchange.png' });
+  await p.click('#exchange .x');
+  assert.equal(await p.locator('#stacks .stack-col').count(), 1, 'the pile shows the chosen chips');
+  assert.equal(await p.textContent('#balance'), '2000');
+
+  /* Titles slide in when earned, and can be worn under your name. */
+  await text(p, '#openTitles', 'Titles');
+  await p.click('#openTitles');
+  await p.click('[data-title=shop-1] button');
+  await text(p, '[data-title=shop-1] button', 'Take off');
+  await p.screenshot({ path: '/tmp/shots/titles.png' });
+  await p.click('#closeTitles');
+  await text(p, '#hello .title-tag', 'Window Shopper');
+  await bank.db.sql("insert into ledger (person, delta, reason) select id, 5, 'Chess challenge (won)' from people where name = 'Sam'");
+  await text(p, '.toast', 'Pawn Pusher');
+  await p.screenshot({ path: '/tmp/shots/toast.png' });
+  await p.click('#openShop');
+  await p.click('[data-tab=unobtainable]');
+  await p.locator('[data-look=sunfire]').waitFor();
+  assert.equal(await p.locator('[data-look=sunfire] button').isDisabled(), true);
+  assert.equal(await p.locator('[data-item=chips-poker]').textContent(), 'Locked');
+  await p.screenshot({ path: '/tmp/shots/unobtainable.png', fullPage: true });
+  await p.click('#closeShop');
+  await p.screenshot({ path: '/tmp/shots/home-phone.png', fullPage: true });
+  /* With only thousands in hand, a small bet cannot be made. */
+  await p.evaluate(() => store.set('pd-mix', { bank: { 1000: 2 } }));
+  await p.goto(new URL('game.html?g=roulette', p.url()).href);
+  await p.waitForSelector('#stage .layout .cell');
+  assert.equal(await p.locator('#stage .tray .pick').count(), 0, 'no chip small enough for a solo bet');
+  await p.click('#stage .change-chips');
+  await p.click('#exchange [data-value="5"] [aria-label="As many 5s as fit"]');
+  await p.click('#exchange .x');
+  await p.click('#stage .tray .pick[aria-label="Add 5"]');
+  await p.screenshot({ path: '/tmp/shots/roulette-chips.png', fullPage: true });
 }
 async function soloChecks({ open, signIn, text, bank, home }) {
   const p = await open();
@@ -748,8 +788,9 @@ async function socialChecks({ open, signIn, text, bank, phoneSize }) {
   const row = nia.locator('#boardRows tr', { hasText: 'Wren' });
   await row.locator('.dot.on').waitFor();
   assert.ok(await row.locator('button', { hasText: 'Challenge' }).evaluate(b => b.offsetHeight < 60), 'Challenge stays on one line');
-  assert.equal(await row.locator('.chip.chips-epic').count(), 1, 'their chips are seen');
+  assert.equal(await row.locator('.chip').count(), 0, 'no chip icon beside a name');
   assert.equal(await row.locator('.w-ship, .w-horse, .w-ball, .w-piece').count(), 4, 'and the rest of their looks');
+  await nia.waitForTimeout(1200);
   await nia.screenshot({ path: '/tmp/shots/board.png' });
 
   // Called off before it is answered: nothing moves.

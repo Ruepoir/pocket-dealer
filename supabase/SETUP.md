@@ -31,3 +31,4 @@ When they pay you, open Players on the dealer account, Manage them, and mark it 
 notifications switched on are reminded after a week, then weekly.
 
 13. Run `013-topup.sql` in the SQL editor. It keeps weekly top-up chips apart: they can be bet, but not spent in the shop or sent.
+14. Run `014-titles.sql` in the SQL editor. It adds titles and the unobtainable looks, and counts wins and purchases already made.

@@ -326,8 +326,12 @@
     function hostSend(msg) {
       note('');
       if (msg.type === 'rig' && !RIGGING) return;
+      /* Over 1,000 on one number is worth a title. */
+      const rollers = msg.type === 'spin' && id === 'roulette' ? Object.entries(state.bets || {})
+        .filter(([, b]) => Object.entries(b).some(([on, n]) => on[0] === 'n' && n > 1000)).map(([person]) => person) : [];
       if (unsaved.length && ['deal', 'spin', 'race', 'stake', 'again'].includes(msg.type)) return note('Still saving the last round. Try again.');
       try { rules.act(state, null, msg); } catch (e) { return note(e.message); }
+      for (const person of rollers) ask('feat', { p_table: lobby, p_person: person, p_feat: 'high-roller' }).catch(() => {});
       update();
     }
     function onConnection(conn) {

@@ -22,15 +22,21 @@
       return;
     }
     const player = account.role === 'player';
-    $('hello').textContent = account.name;
     $('roleName').textContent = player ? 'Player' : 'Dealer';
     $('bank').hidden = !player;
+    $('streak').hidden = !player;
+    $('openTitles').hidden = !player;
+    header(account);
     $('openBoard').textContent = player ? 'Leaderboard' : 'Players';
     $('openShop').hidden = !player;
     showGames(player);
     $('install').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     showOwe(0);
     if (player) { showBalance(account); Social.pulse(); askOwe(); }
+  }
+  function header(account) {
+    const worn = store.get('pd-wearing') || {};
+    $('hello').replaceChildren(namePlate(account.name, worn.plate, worn.title));
   }
   function showGames(player) {
     $('games').replaceChildren(...GAMES.filter(g => player || g.multi).map(g => {
@@ -69,7 +75,9 @@
     const put = (chips, note) => {
       if (chips === null) $('balance').textContent = '—'; else Fx.count($('balance'), chips);
       $('balance').classList.toggle('none', chips === null);
-      $('stacks').replaceChildren(...(chips === null ? [] : [chipStacks(chips)]));
+      const pile = () => $('stacks').replaceChildren(...(chips === null ? [] : [chipStacks(chips, undefined, myChips('bank', chips))]));
+      pile();
+      $('swapChips').replaceChildren(...(chips ? [changeButton('bank', chips, pile)] : []));
       $('bankNote').textContent = note;
     };
     put(null, 'Asking the bank…');
@@ -78,7 +86,10 @@
       put(me.balance, [me.available < me.balance ? (me.balance - me.available) + ' of them are on a table' : 'In the family bank',
         me.topped && me.topped + ' are top-up chips, for betting only'].filter(Boolean).join(' · '));
       wear(me.wearing);
-      $('today').textContent = 'Day ' + me.streak + ' streak · solo winnings today ' + me.won + ' of ' + me.cap;
+      header(account);
+      $('streakDays').textContent = me.streak;
+      $('streak').classList.toggle('cold', !me.streak);
+      $('today').textContent = 'Solo winnings today ' + me.won + ' of ' + me.cap;
       const had = (store.get('pd-best') || {})[account.name] || 0, fresh = LOOKS.filter(l => l.days > had && l.days <= me.best);
       store.set('pd-best', Object.assign(store.get('pd-best') || {}, { [account.name]: me.best }));
       applyPrefs();
@@ -178,7 +189,7 @@
   function listBoard(dealer) {
     return fill('leaderboard', {}, 'pinNote', { id: 'boardRows', make: r => {
       const tr = cells('', r.balance), who = tr.firstChild;
-      const name = el('span', r.wearing && r.wearing.plate ? 'plate ' + r.wearing.plate : '', r.name);
+      const name = namePlate(r.name, r.wearing && r.wearing.plate, r.wearing && r.wearing.title);
       who.append(el('i', 'dot' + (r.online ? ' on' : '')), name, el('div', 'muted', r.online ? 'Online' : 'Offline'), Social.looks(r.wearing || {}));
       if (!dealer && r.name !== getAccount().name) {
         const go = el('button', 'small', 'Challenge');
@@ -252,10 +263,42 @@
     act('reset_pin', { p_pin: $('newPin').value }, () => 'Password changed.');
   };
   $('closeBoard').onclick = () => $('boardDialog').close();
+  /* ---- Titles ---- */
+  $('openTitles').onclick = () => { $('titleList').replaceChildren(); $('titlesDialog').showModal(); listTitles(); };
+  $('closeTitles').onclick = () => { $('titlesDialog').close(); show(); };
+  async function listTitles() {
+    let got;
+    try { got = await Bank.call('titles', { p_token: getAccount().token }); }
+    catch (e) { if (e.code === 'not_signed_in') signOut(); $('titlesNote').textContent = e.message; return; }
+    $('titleList').replaceChildren(...TITLES.list.map(t => {
+      const have = got.earned.includes(t.id), worn = got.worn === t.id;
+      const row = el('div', 'title-row' + (have ? ' have' : '') + (worn ? ' worn' : '')), words = el('div');
+      row.dataset.title = t.id;
+      const at = !have && t.need > 1 ? ' (' + Math.min(got.counts[t.ladder] || 0, t.need) + ' of ' + t.need + ')' : '';
+      words.append(el('strong', '', t.name), el('small', '', t.how + at));
+      if (t.reward) words.append(el('small', 'gives', 'Also unlocks: ' + t.reward));
+      row.append(TITLES.badge(t), words);
+      if (have) {
+        const use = el('button', 'small' + (worn ? '' : ' primary'), worn ? 'Take off' : 'Wear');
+        use.type = 'button';
+        use.onclick = async () => {
+          try { await Bank.call('wear_title', { p_token: getAccount().token, p_title: worn ? null : t.id }); } catch (e) { $('titlesNote').textContent = e.message; return; }
+          const now = Object.assign({}, store.get('pd-wearing'));
+          if (worn) delete now.title; else now.title = t.id;
+          wear(now);
+          listTitles();
+        };
+        row.append(use);
+      }
+      return row;
+    }));
+  }
+
   /* ---- The shop ---- */
   $('openShop').onclick = () => { $('shopNote').textContent = 'Asking the bank…'; $('shopDialog').showModal(); listShop(); };
   $('closeShop').onclick = () => { $('shopDialog').close(); show(); };
   let tab = 'chips';
+  const REWARD = { 'plate-shop': 'shop', 'chips-poker': 'poker', 'plate-bj': 'blackjack', 'ball-wheel': 'roulette', 'horse-derby': 'horses', 'chess-grand': 'chess', 'fleet-admiral': 'battleships' };
   async function shopCall(fn, args) {
     try { return await Bank.call(fn, Object.assign({ p_token: getAccount().token }, args)); }
     catch (e) { if (e.code === 'not_signed_in') signOut(); $('shopNote').textContent = e.message; return null; }
@@ -278,8 +321,23 @@
       }));
       return;
     }
-    $('shopItems').replaceChildren(...[...got.items, ...got.crowns].filter(i => i.kind === tab).map(i => {
-      const exclusive = i.id.endsWith('-exclusive'), crown = i.id.endsWith('-crown');
+    /* Unobtainables: nothing on this list can be bought. */
+    const earnedOnly = i => i.rarity === 'Unobtainable' || i.id.endsWith('-crown');
+    const listed = tab === 'unobtainable' ? [...got.items, ...got.crowns].filter(earnedOnly) : [...got.items, ...got.crowns].filter(i => i.kind === tab);
+    const streaks = tab !== 'unobtainable' ? [] : LOOKS.map(l => {
+      const best = (store.get('pd-best') || {})[getAccount().name] || 0, have = l.days <= best;
+      const card = el('div', 'item r-unobtainable streak'), art = el('div', 'stage-art'), act = el('button', 'small', have ? 'Choose in Settings' : 'Locked');
+      card.dataset.look = l.id;
+      art.append(el('div', 'look-swatch ' + l.kind + '-look ' + l.id));
+      act.type = 'button'; act.disabled = !have;
+      act.onclick = () => { $('shopDialog').close(); $('openPrefs').click(); };
+      card.append(art, el('strong', '', l.name.replace(/ \(.*/, '')), el('div', 'rarity', 'Unobtainable'), el('div', 'cost', have ? 'Earned' : 'Keep a ' + l.days + ' day streak'), act);
+      return card;
+    });
+    $('shopItems').replaceChildren(...streaks, ...listed.map(i => {
+      const exclusive = i.id.endsWith('-exclusive'), crown = i.id.endsWith('-crown'), prize = i.rarity === 'Unobtainable';
+      const locked = (crown || prize) && !i.owned;
+      const how = prize ? 'Earn the ' + ((TITLES.list.find(t => t.reward && REWARD[i.id] === t.ladder && t.tier === 3) || {}).name || 'top') + ' title' : 'Only for #1 on the leaderboard';
       const row = el('div', 'item r-' + i.rarity.toLowerCase() + (i.worn ? ' worn' : '') + (exclusive ? ' exclusive' : '') + (crown ? ' crown' : ''));
       const art = el('div', 'stage-art');
       if (i.kind === 'chips') {
@@ -291,8 +349,8 @@
       else if (i.kind === 'ball') art.append(Art.node('swatch ball-swatch', Art.ball(i.id)));
       else if (i.kind === 'chess') art.append(Art.node('swatch board-swatch', Art.piece(i.id, 'n', true) + Art.piece(i.id, 'k', false) + Art.piece(i.id, 'q', true) + Art.piece(i.id, 'p', false)));
       else art.append(el('div', 'plate ' + i.id, getAccount().name));
-      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : crown ? 'Locked' : 'Buy');
-      act.disabled = crown && !i.owned;
+      const act = el('button', 'small' + (i.owned ? '' : ' primary'), i.owned ? (i.worn ? 'Take off' : 'Wear') : locked ? 'Locked' : 'Buy');
+      act.disabled = locked;
       act.type = 'button';
       act.dataset.item = i.id;
       act.onclick = async () => {
@@ -300,7 +358,7 @@
         choose(i, got.balance);
       };
       row.append(art, el('strong', '', i.name), el('div', 'rarity', exclusive ? 'Exclusive' : i.rarity),
-        ...(crown ? [el('div', 'cost', 'Only for #1 on the leaderboard')] : i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + pounds(i.pence))]), act);
+        ...(crown || (prize && !i.owned) ? [el('div', 'cost', how)] : i.owned ? [] : [el('div', 'cost', i.price.toLocaleString('en-GB') + ' chips or ' + pounds(i.pence))]), act);
       return row;
     }));
   }

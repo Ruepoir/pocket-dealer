@@ -1,6 +1,6 @@
 /* Movement for the rarest looks: Mythic art glows, Exclusive and crown art cycles colour, floats and throws sparks. */
 (function () {
-  const tier = id => /-mythic\d*$/.test(id) ? 'mythic' : /-(exclusive|crown)$/.test(id) ? 'top' : '';
+  const tier = id => /-(mythic\d*|wheel|derby|grand|admiral)$/.test(id) ? 'mythic' : /-(exclusive|crown)$/.test(id) ? 'top' : '';
   const COUNT = { mythic: 2, top: 7 }, SPOTS = [[.12, .18], [.86, .22], [.5, .04], [.2, .82], [.8, .78], [.97, .52], [.03, .5]];
   function dress(markup, id) {
     const rank = tier(id || '');

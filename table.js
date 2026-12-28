@@ -26,6 +26,7 @@
   const free = saved.free || {}; // bank person -> past today's cap, playing with practice chips
   let people = saved.people || {}; // player id -> bank person
   const plates = saved.plates || {}; // player id -> nameplate from the shop
+  const titles = saved.titles || {};
   const looks = saved.looks || {}; // player id -> their chip set
   let rigged = null; // the seat the dealer has chosen to favour next hand
   const unsaved = saved.unsaved || []; // finished hands not yet accepted
@@ -52,7 +53,7 @@
   let shown = '';
   let peer, selected = null;
 
-  const save = () => store.set('pd-table', { room, game, table: lobby, ai, free, people, unsaved, waiting: dues, gone, recorded, plates, looks });
+  const save = () => store.set('pd-table', { room, game, table: lobby, ai, free, people, unsaved, waiting: dues, gone, recorded, plates, looks, titles });
 
   function send(id) {
     const conn = conns.get(id), p = game.players.find(x => x.id === id);
@@ -240,7 +241,7 @@
             catch (e) { if (!seatOf(r.person)) gone.push(r.person); sync(); throw e; }
             for (const [old, person] of Object.entries(people)) if (person === r.person && old !== p.id) delete people[old];
             people[p.id] = r.person;
-            plates[p.id] = r.plate || null; looks[p.id] = (r.wearing || {}).chips || '';
+            plates[p.id] = r.plate || null; titles[p.id] = (r.wearing || {}).title || ''; looks[p.id] = (r.wearing || {}).chips || '';
             if (ai && r.capped) {
               const fresh = !free[r.person] || !(already && already.seat === p.seat);
               free[r.person] = true;
@@ -335,7 +336,7 @@
     if (!move) return;
     const from = $('seats').querySelector('[data-seat="' + seat + '"] .front');
     moves.delete(seat);
-    if (move.amount && game.settings.showChips) breakChips(move.amount).slice(0, 4).forEach(([value], i) => fly(from, $('potChips'), chipEl(value, ''), i * 70, 550));
+    if (move.amount && game.settings.showChips) Object.keys(Wallet.auto(move.amount)).map(Number).reverse().slice(0, 4).forEach((value, i) => fly(from, $('potChips'), chipEl(value, ''), i * 70, 550));
   }
 
   function render() {
@@ -380,23 +381,22 @@
       const id = game.players.find(x => x.seat === p.seat).id;
       const won = v.results && v.results.some(x => x.seat === p.seat);
       const seat = el('button', 'seat' + (won ? ' winner' : '') + (p.seat === v.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : '') + (here(id) ? '' : ' offline'));
-      const name = el('div', 'name' + (plates[id] ? ' plate ' + plates[id] : ''), p.name);
-      if (p.seat === v.dealerSeat) name.append(el('span', 'button-chip', 'D'));
+      const name = namePlate(p.name, plates[id], titles[id]);
+      if (p.seat === v.dealerSeat) name.firstChild.append(el('span', 'button-chip', 'D'));
       const cards = el('div', 'cards small-cards');
       if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
       else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
       if (dealt && playing) [...cards.children].forEach((c, i) => enter(c, 'arrive', (i * order.length + order.indexOf(order.find(x => x.seat === p.seat))) * 130 + 380));
       else if (ended && p.cards) [...cards.children].forEach((c, i) => enter(c, 'flip', i * 120));
       seat.dataset.seat = p.seat;
+      seat.append(name);
       const front = el('div', 'front'), move = moves.get(p.seat);
       if (move) {
         if (chipsOn && move.amount) front.append(chipStacks(move.amount, looks[id] || ''));
         front.append(el('div', 'action', move.text + (move.amount ? ' ' + move.amount : '')));
       }
       seat.append(front);
-      const stack = el('div', 'stack'), mine = miniChip(looks[id] || '');
-      stack.append(mine, p.chips + ' chips');
-      seat.append(name, stack, cards,
+      seat.append(el('div', 'stack', p.chips + ' chips'), cards,
         el('div', 'muted', !here(id) ? 'Disconnected' : p.sitOut ? 'Sitting out' : p.skip && !p.inHand ? 'Misses ' + p.skip + ' more' : [p.last, p.bet || ''].join(' ').trim()));
       const owed = free[people[id]] ? p.pending : dues.filter(w => w.person === people[id]).reduce((s, w) => s + w.amount, 0);
       if (owed) seat.append(el('div', 'muted', (owed > 0 ? '+' : '') + owed + ' after this hand'));

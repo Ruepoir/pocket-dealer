@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b3d2a">
 <meta name="apple-mobile-web-app-title" content="Emerald Table">
-<link rel="apple-touch-icon" href="icon.png?v=30">
+<link rel="apple-touch-icon" href="icon.png?v=31">
 <link rel="manifest" href="table.webmanifest">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <title>Emerald Table</title>
 </head>
 <body class="player home">
@@ -26,18 +26,26 @@
   </form>
 
   <section id="home" hidden>
-    <header><span><strong id="hello"></strong><br><span class="muted" id="roleName"></span></span><button id="openPrefs" class="small">Settings</button></header>
+    <header><div><div id="hello"></div><span class="muted" id="roleName"></span></div><button id="openPrefs" class="small">Settings</button></header>
     <div id="owe" role="status" hidden></div>
+    <div id="streak" hidden>
+      <div class="flame" aria-hidden="true">
+        <svg viewBox="0 0 100 130"><path class="outer" d="M52 2C58 30 92 46 92 84a42 42 0 0 1-84 0c0-22 12-34 22-46 1 12 6 18 12 20C34 36 40 18 52 2z"/><path class="inner" d="M50 56c6 18 26 24 26 44a26 24 0 0 1-52 0c0-16 14-24 26-44z"/></svg>
+        <strong id="streakDays"></strong>
+      </div>
+      <div id="streakWord">day streak</div>
+      <div class="muted" id="nextLook"></div>
+      <div id="gift" role="status"></div>
+    </div>
     <div id="bank">
       <div class="muted">Your chips</div>
       <div id="balance"></div>
       <div id="stacks"></div>
+      <div id="swapChips"></div>
       <div class="muted" id="bankNote"></div>
       <div class="muted" id="today"></div>
-      <div class="muted" id="nextLook"></div>
-      <div id="gift" role="status"></div>
     </div>
-    <div class="row"><button id="openShop">Shop</button><button id="openBoard">Leaderboard</button><button id="openHistory">History</button></div>
+    <div class="row tools"><button id="openShop">Shop</button><button id="openTitles">Titles</button><button id="openBoard">Leaderboard</button><button id="openHistory">History</button></div>
     <div id="games"></div>
     <p id="install" class="muted">For an app icon: tap Share, then Add to Home Screen.</p>
   </section>
@@ -78,6 +86,15 @@
     <p class="muted" id="pinNote"></p>
   </dialog>
 
+  <dialog id="titlesDialog">
+    <div class="titles-top">
+      <h2>Titles</h2>
+      <button type="button" id="closeTitles" class="x" aria-label="Close">×</button>
+    </div>
+    <p class="muted" id="titlesNote" role="status">Earned by playing. Wear one under your name.</p>
+    <div id="titleList"></div>
+  </dialog>
+
   <dialog id="shopDialog">
     <div class="shop-top">
       <button type="button" id="closeShop" class="x" aria-label="Close">×</button>
@@ -89,6 +106,7 @@
         <button type="button" role="tab" data-tab="horse" aria-selected="false">Horses</button>
         <button type="button" role="tab" data-tab="ball" aria-selected="false">Balls</button>
         <button type="button" role="tab" data-tab="chess" aria-selected="false">Chess</button>
+        <button type="button" role="tab" data-tab="unobtainable" aria-selected="false">Unobtainable</button>
         <button type="button" role="tab" data-tab="packs" aria-selected="false">Buy chips</button>
       </div>
     </div>
@@ -170,20 +188,23 @@
     <button id="reset" class="danger wide">Sign out</button>
   </dialog>
 </main>
-<script src="vendor/jsQR.js?v=30"></script>
-<script src="bank-config.js?v=30"></script>
-<script src="bank.js?v=30"></script>
-<script src="common.js?v=30"></script>
-<script src="fx.js?v=30"></script>
-<script src="art.js?v=30"></script>
-<script src="skins.js?v=30"></script>
-<script src="skins3.js?v=30"></script>
-<script src="skins4.js?v=30"></script>
-<script src="skins5.js?v=30"></script>
-<script src="looks.js?v=30"></script>
-<script src="games.js?v=30"></script>
-<script src="social.js?v=30"></script>
-<script src="start.js?v=30"></script>
-<script src="tutorial.js?v=30"></script>
+<script src="vendor/jsQR.js?v=31"></script>
+<script src="bank-config.js?v=31"></script>
+<script src="bank.js?v=31"></script>
+<script src="wallet.js?v=31"></script>
+<script src="titles.js?v=31"></script>
+<script src="common.js?v=31"></script>
+<script src="fx.js?v=31"></script>
+<script src="art.js?v=31"></script>
+<script src="skins.js?v=31"></script>
+<script src="skins3.js?v=31"></script>
+<script src="skins4.js?v=31"></script>
+<script src="skins5.js?v=31"></script>
+<script src="skins6.js?v=31"></script>
+<script src="looks.js?v=31"></script>
+<script src="games.js?v=31"></script>
+<script src="social.js?v=31"></script>
+<script src="start.js?v=31"></script>
+<script src="tutorial.js?v=31"></script>
 </body>
 </html>

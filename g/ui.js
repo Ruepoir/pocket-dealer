@@ -1,6 +1,6 @@
 /* Draws each game from its view. `send` takes a move; who is looking decides what can be pressed. */
 const UI = (() => {
-  let stake = 0, spot = '', picked = null, adds = 0; // kept between redraws
+  let stake = 0, spot = '', picked = null, adds = 0, cleared = false; // kept between redraws
   const button = (label, onclick, cls, off) => {
     const b = el('button', cls || '', label);
     b.type = 'button'; b.onclick = onclick; b.disabled = !!off;
@@ -16,14 +16,13 @@ const UI = (() => {
   }));
   const nameOf = (v, id) => (v.players.find(p => p.id === id) || {}).name || 'Someone';
   const mine = v => v.players.find(p => p.id === v.you);
-  const plateOf = (v, id) => { const p = v.players.find(x => x.id === id); return p && p.plate ? 'plate ' + p.plate : ''; };
   const signed = n => (n > 0 ? '+' : '') + n;
-  const chipOf = (v, id) => miniChip(lookOf(v, id, 'chips'));
-  const stackLine = (v, p) => { const d = el('div', 'stack'); d.append(chipOf(v, p.id), p.chips + ' chips'); return d; };
+  const cardOf = (v, id) => { const p = v.players.find(x => x.id === id) || {}; return namePlate(p.name || 'Someone', p.plate, p.wearing && p.wearing.title); };
+  const stackLine = (v, p) => el('div', 'stack', p.chips + ' chips');
   const results = (v, wait = 0) => v.result && Fx.play(div('results', ...v.result.map(r =>
     line((r.id === v.you ? 'You' : nameOf(v, r.id)) + (r.delta > 0 ? ' won ' + r.delta : r.delta < 0 ? ' lost ' + -r.delta : (r.id === v.you ? ' get your' : ' gets their') + ' chips back')))),
     'result:' + v.round, 'fx-pop', 500, wait);
-  const roster = (v, extra) => div('roster', ...v.players.map(p => div('seat', el('div', 'name ' + (p.plate ? 'plate ' + p.plate : ''), p.name), stackLine(v, p), extra(p))));
+  const roster = (v, extra) => div('roster', ...v.players.map(p => div('seat', cardOf(v, p.id), stackLine(v, p), extra(p))));
 
   /* Only ever drawn on the dealer's iPad. */
   const rigBox = (v, label, options, choose) => {
@@ -35,16 +34,19 @@ const UI = (() => {
     pick.onchange = () => choose(pick.value === '' ? null : pick.value);
     return div('rig', el('label', 'muted', label + ' '), pick);
   };
-  /* The amount the next bet will be, built up from chips. */
-  function stakeBox(v, redraw) {
-    const top = Math.min(v.max || 1e6, mine(v).chips);
-    stake = Math.max(0, Math.min(stake || Math.min(5, top), top));
+  /* The amount the next bet will be, built up from the chips you hold. `down` is what is already on the table. */
+  function stakeBox(v, redraw, down = 0) {
+    const total = mine(v).chips, held = myChips('bank', total), limit = v.max || 1e6;
+    const fits = n => n <= total - down && Wallet.canPay(held, down + n);
+    if (!stake && !cleared) stake = [5, 1, 25, 100].find(n => n <= limit && fits(n)) || 0;
+    if (stake > limit || !fits(stake)) stake = 0;
     return div('stakeBox', el('div', 'muted', 'Your stake'), adds ? Fx.play(el('strong', 'stakeSum', String(stake)), 'stake:' + adds, 'fx-bump', 300) : el('strong', 'stakeSum', String(stake)),
-      div('tray', ...[1, 5, 25, 100].filter(n => n <= (v.max || 1e6)).map(n => {
-        const b = button('', () => { stake = Math.min(top, stake + n); adds++; sound('chip'); redraw(); }, 'pick', stake >= top);
-        b.setAttribute('aria-label', 'Add ' + n); b.append(chipEl(n));
+      div('tray', ...DENOMS.filter(n => held[n] && n <= limit).map(n => {
+        const b = button('', () => { cleared = false; stake += n; adds++; sound('chip'); redraw(); }, 'pick', stake + n > limit || !fits(stake + n));
+        b.setAttribute('aria-label', 'Add ' + n); b.append(chipEl(n), el('small', '', '×' + held[n]));
         return b;
-      }), button('Clear', () => { stake = 0; redraw(); }, 'small')));
+      }), button('Clear', () => { stake = 0; cleared = true; redraw(); }, 'small')),
+      changeButton('bank', total, redraw));
   }
 
   /* Chips lying on the felt: a small pile with the figure under it. */
@@ -60,7 +62,7 @@ const UI = (() => {
       v.dealer.length ? cards(v.dealer, '', 'bj:' + v.round + ':d', -1) : div('cards', cardEl(), cardEl()));
     const rules = div('felt-print', el('span', '', 'Blackjack pays 3 to 2'), el('small', '', 'Dealer stands on 17'));
     const hands = div('roster', ...v.hands.map((h, i) => div('seat hand' + (v.turn && v.turn.hand === i ? ' turn' : '') + (h.total > 21 ? ' bust' : ''),
-      cards(h.cards, 'small-cards', 'bj:' + v.round + ':' + i, i), el('div', 'name ' + plateOf(v, h.id), nameOf(v, h.id)),
+      cardOf(v, h.id), cards(h.cards, 'small-cards', 'bj:' + v.round + ':' + i, i),
       el('div', 'stack', h.total + (h.total > 21 ? ' bust' : '') + ' · bet ' + h.bet + (h.won === undefined ? '' : ' · ' + signed(h.won))))));
     const betting = v.phase !== 'play';
     const waiting = betting && v.players.length ? roster(v, p => pot(v.phase === 'bet' && v.bets[p.id], 'no bet', lookOf(v, p.id, 'chips'), v.round + ':' + p.id)) : null;
@@ -75,8 +77,14 @@ const UI = (() => {
         controls.push(stakeBox(v, redraw));
         if (v.solo) controls.push(button('Bet ' + stake + ' and deal', () => send({ type: 'deal', amount: stake }), 'primary wide', !stake));
         else controls.push(button(placed ? 'Bet ' + placed + ' placed. Change to ' + stake : 'Place bet of ' + stake, () => send({ type: 'bet', amount: stake }), 'primary wide', !stake));
-      } else if (v.can) controls.push(div('row moves', button('Hit', () => send({ type: 'hit' }), 'primary'), button('Stand', () => send({ type: 'stand' })),
-        v.can.double && button('Double', () => send({ type: 'double' })), v.can.split && button('Split', () => send({ type: 'split' }))));
+      } else if (v.can) {
+        /* Doubling and splitting put the same again on the table, so your chips must cover both. */
+        const total = mine(v).chips, down = v.hands.filter(h => h.id === v.you).reduce((n, h) => n + h.bet, 0);
+        const more = v.turn && v.hands[v.turn.hand] ? v.hands[v.turn.hand].bet : 0, short = !Wallet.canPay(myChips('bank', total), down + more);
+        controls.push(div('row moves', button('Hit', () => send({ type: 'hit' }), 'primary'), button('Stand', () => send({ type: 'stand' })),
+          v.can.double && button('Double', () => send({ type: 'double' }), '', short), v.can.split && button('Split', () => send({ type: 'split' }), '', short)),
+          short && (v.can.double || v.can.split) && changeButton('bank', total, redraw));
+      }
       else controls.push(line('Waiting for ' + nameOf(v, v.turn.id)));
     }
     const table = div('felt-table bj', dealer, rules, v.hands.length ? hands : waiting, v.phase === 'done' && results(v, 500));
@@ -126,7 +134,8 @@ const UI = (() => {
       controls.push(button(spinText, () => send({ type: 'spin' }), 'primary wide', !!turning),
         rigBox(v, 'Next spin', Array.from({ length: 37 }, (_, i) => [String(i), 'Land on ' + i]), number => send({ type: 'rig', number })));
     } else if (mine(v)) {
-      const put = on => () => { if (!stake) return; sound('chip'); send({ type: 'bet', on, amount: stake }); };
+      const down = v.phase === 'bet' ? total : 0;
+      const put = on => () => { if (!stake || !Wallet.canPay(myChips('bank', mine(v).chips), down + stake)) return; sound('chip'); send({ type: 'bet', on, amount: stake }); };
       const cell = (on, text, cls) => {
         const b = button(text, put(on), 'cell ' + (cls || ''), !!turning);
         const n = v.phase === 'bet' && mineBets[on];
@@ -134,7 +143,7 @@ const UI = (() => {
         return b;
       };
       const outside = (from, to, cls) => div('outside ' + cls, ...OUTSIDE.slice(from, to).map(([on, text]) => cell(on, text, on)));
-      controls.push(stakeBox(v, redraw),
+      controls.push(stakeBox(v, redraw, v.phase === 'bet' ? total : 0),
         el('div', 'muted', 'Tap where the stake goes' + (v.max < 1e6 ? ' (up to ' + v.max + ' a spin)' : '')),
         div('layout', div('numbers', cell('n0', '0', 'green zero'), ...Array.from({ length: 36 }, (_, i) => cell('n' + (i + 1), String(i + 1), colour(i + 1)))),
           outside(9, 12, 'columns'), outside(6, 9, 'dozens'), outside(0, 6, 'evens')));
@@ -214,7 +223,7 @@ const UI = (() => {
   function duel(v, send, host, board, setupExtra, turnName) {
     const seated = v.seats.includes(v.you), seatNames = v.seats.map(id => nameOf(v, id));
     const out = [line(seatNames.length === 2 ? seatNames.join(' v ') + ' · stake ' + v.stake : 'Stake ' + v.stake + ' · waiting for two players'),
-      v.seats.length && div('versus', ...v.seats.map(id => { const n = el('span', plateOf(v, id), nameOf(v, id)); return div('who', chipOf(v, id), n); }))];
+      v.seats.length && div('versus', ...v.seats.map(id => div('who', cardOf(v, id))))];
     if (host) {
       if (v.phase !== 'play') {
         const input = el('input'); input.type = 'number'; input.min = 0; input.value = v.stake; input.id = 'duelStake';

@@ -37,7 +37,8 @@ test('every seventh day in a row pays 100', async () => {
 test('the shop sells each thing once, only for chips held, and remembers what is on', async () => {
   const f = await family(), shop = () => f.db.rpc('shop', { p_token: f.asha }),
     buy = item => f.db.rpc('buy', { p_token: f.asha, p_item: item }), equip = (item, on) => f.db.rpc('equip', { p_token: f.asha, p_item: item, p_on: on });
-  const items = (await shop()).items;
+  const all = (await shop()).items, items = all.filter(i => i.price > 0);
+  assert.equal(all.length - items.length, 7, 'one unobtainable for each title ladder');
   assert.equal(items.length, 114);
   const counts = {};
   for (const i of items) counts[i.kind + ' ' + i.rarity] = (counts[i.kind + ' ' + i.rarity] || 0) + 1;

@@ -120,10 +120,11 @@
     const dealt = view.handNo !== old.handNo;
     const fresh = dealt ? 0 : old.board;
     before = { handNo: view.handNo, board: view.board.length, chips: p.chips, mine: !!o, phase: view.phase };
-    $('me').textContent = p.name;
+    const worn = store.get('pd-wearing') || {};
+    $('me').replaceChildren(namePlate(p.name, worn.plate, worn.title));
     $('chips').textContent = p.chips + ' chips';
     if (p.chips !== old.chips || !$('stacks').firstChild) {
-      $('stacks').replaceChildren(chipStacks(p.chips));
+      $('stacks').replaceChildren(chipStacks(p.chips, undefined, myChips('poker', p.chips)), changeButton('poker', p.chips, () => { $('stacks').replaceChildren(); render(); }));
       if (p.chips !== old.chips) {
         const up = p.chips > old.chips;
         $('stacks').querySelectorAll('.stack-col').forEach((c, i) => enter(c, up ? 'drop' : 'bump', i * 70));
@@ -174,12 +175,12 @@
     $('opponents').replaceChildren(...view.players.filter(p => p.seat !== view.you.seat).map(p => {
       const won = view.results && view.results.some(r => r.seat === p.seat);
       const row = el('div', 'opp' + (won ? ' winner' : '') + (p.seat === view.turnSeat ? ' turn' : '') + (p.folded ? ' folded' : ''));
-      const name = el('div', 'name', p.name);
-      if (p.seat === view.dealerSeat) name.append(el('span', 'button-chip', 'D'));
+      const plate = namePlate(p.name);
+      if (p.seat === view.dealerSeat) plate.firstChild.append(el('span', 'button-chip', 'D'));
       const cards = el('div', 'cards small-cards');
       if (p.cards) cards.append(...p.cards.map(c => cardEl(c)));
       else if (p.inHand && !p.folded && playing) cards.append(cardEl(null, true), cardEl(null, true));
-      row.append(name, el('div', 'muted', p.chips + ' chips'), cards, el('div', 'muted', [p.last, p.bet || ''].join(' ').trim()));
+      row.append(plate, el('div', 'muted', p.chips + ' chips'), cards, el('div', 'muted', [p.last, p.bet || ''].join(' ').trim()));
       return row;
     }));
     $('next').hidden = playing;
@@ -191,8 +192,10 @@
     const o = view.you.options, mine = myself();
     return { min: o.minTo - mine.bet, max: o.maxTo - mine.bet, bet: mine.bet };
   };
+  const mine = () => myChips('poker', myself().chips);
+  let put = []; // the chips chosen so far
   function openPicker(open) {
-    picked = 0;
+    picked = 0; put = [];
     $('picker').hidden = !open;
     $('mainActions').hidden = open;
     document.body.classList.toggle('picking', open);
@@ -204,14 +207,15 @@
       el('span', 'muted', picked < min && picked < max ? ' put in at least ' + min : ' chips going in'));
     // Where bets are limited, the most you can put in is not all you have.
     const capped = view.you.options.maxTo < myself().bet + myself().chips;
+    const held = mine(), left = Wallet.spend(held, put);
     $('allBtn').textContent = capped ? 'Max' : 'All in';
-    $('pickChips').replaceChildren(...DENOMS.map(v => {
+    $('pickChips').replaceChildren(...DENOMS.filter(v => held[v]).map(v => {
       const b = el('button', 'pick');
-      b.type = 'button'; b.disabled = picked + v > max; b.setAttribute('aria-label', 'Add ' + v);
-      b.append(chipEl(v));
-      b.onclick = () => { picked += v; sound('chip'); drawPicker(); };
+      b.type = 'button'; b.disabled = !left[v] || picked + v > max; b.setAttribute('aria-label', 'Add ' + v);
+      b.append(chipEl(v), el('small', '', '×' + (left[v] || 0)));
+      b.onclick = () => { picked += v; put.push(v); sound('chip'); drawPicker(); };
       return b;
-    }));
+    }), changeButton('poker', myself().chips, () => { picked = 0; put = []; drawPicker(); }));
     const ok = picked > 0 && (picked >= min || picked === max);
     $('confirmPick').disabled = !ok;
     $('confirmPick').textContent = !ok ? 'Put in chips' : picked === max && !capped ? 'All in ' + picked
@@ -273,12 +277,28 @@
     if (ticket && conn && conn.open) conn.send({ type: 'rebuy', ticket });
     else status(bankMessage('offline'));
   };
-  $('call').onclick = () => act(view.you.options.canCheck ? 'check' : 'call');
+  $('call').onclick = () => {
+    const o = view.you.options;
+    if (o.canCheck) return act('check');
+    const all = o.toCall >= myself().chips;
+    if (!all && !Wallet.canPay(mine(), o.toCall)) return changeChips('poker', myself().chips, () => {}, 'Your chips cannot make exactly ' + o.toCall + '. Change some to call.');
+    spendChips('poker', takenFor(Math.min(o.toCall, myself().chips)));
+    act('call');
+  };
+  /* The very chips that make up a payment. */
+  const takenFor = amount => {
+    const held = mine(), { left } = Wallet.take(held, amount);
+    return DENOMS.flatMap(d => Array((held[d] || 0) - (left[d] || 0)).fill(d));
+  };
   $('raise').onclick = () => openPicker(true);
   $('backPick').onclick = () => openPicker(false);
-  $('clearPick').onclick = () => { picked = 0; drawPicker(); };
-  $('allBtn').onclick = () => { picked = limits().max; drawPicker(); };
-  $('confirmPick').onclick = () => { const to = limits().bet + picked; openPicker(false); act('raise', to); };
+  $('clearPick').onclick = () => { picked = 0; put = []; drawPicker(); };
+  $('allBtn').onclick = () => {
+    const { max } = limits();
+    // All in takes everything; a capped Max is the most these chips can make.
+    put = takenFor(max); picked = put.reduce((a, b) => a + b, 0); drawPicker();
+  };
+  $('confirmPick').onclick = () => { const to = limits().bet + picked; spendChips('poker', put); openPicker(false); act('raise', to); };
 
   const peek = on => { if (on === peeking) return; peeking = on; if (view) { renderCards('turn-over'); showHint(); } };
   $('peek').addEventListener('pointerdown', e => { e.preventDefault(); peek(true); });

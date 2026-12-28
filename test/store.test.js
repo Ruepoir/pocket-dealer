@@ -16,7 +16,7 @@ test('each look has a money price of its chip price less a fifth, at 1000 chips 
 });
 test('one exclusive Legendary of every kind, dearer than the Mythics and listed last', async () => {
   const { shop } = await setup();
-  const items = (await shop()).items, top = items.filter(i => i.id.endsWith('-exclusive'));
+  const items = (await shop()).items.filter(i => i.price > 0), top = items.filter(i => i.id.endsWith('-exclusive'));
   assert.deepEqual(top.map(i => i.kind).sort(), ['ball', 'chess', 'chips', 'fleet', 'horse', 'plate']);
   assert.ok(top.every(i => i.rarity === 'Legendary' && i.price === 75000));
   assert.deepEqual(items.slice(-6).map(i => i.id).sort(), top.map(i => i.id).sort());

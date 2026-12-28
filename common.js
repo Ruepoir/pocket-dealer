@@ -42,7 +42,7 @@ const getAccount = () => {
 };
 /* Forgets who is on this device. The bank keeps their chips; a saved table stays put. */
 function signOut() {
-  for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo', 'pd-wearing', 'pd-pay']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
+  for (const k of ['pd-account', 'pd-chips', 'pd-last', 'pd-id', 'pd-dealer', 'pd-solo', 'pd-wearing', 'pd-pay', 'pd-mix']) try { localStorage.removeItem(k); } catch (e) { /* private mode */ }
   location.replace('index.html');
 }
 const getPrefs = () => Object.assign({ sound: true, animations: true, fourColour: false }, store.get('pd-prefs'));
@@ -68,23 +68,61 @@ function applyPrefs() {
 const motion = () => getPrefs().animations;
 
 /* ---- Chips ---- */
-const DENOMS = [1, 5, 25, 100, 500, 1000];
-/* Splits an amount into a mix of chips, keeping some small ones so it looks like a real pile. Always adds up exactly. */
-function breakChips(amount) {
-  let rest = Math.max(0, Math.floor(amount));
-  const out = [];
-  for (let i = 0; i < DENOMS.length; i++) {
-    const d = DENOMS[i], next = DENOMS[i + 1];
-    let n;
-    if (!next) n = Math.floor(rest / d);
-    else {
-      n = (rest % next) / d;
-      if (rest - n * d >= next) n += next / d;
-    }
-    rest -= n * d;
-    if (n) out.push([d, n]);
-  }
-  return out.reverse();
+const DENOMS = Wallet.DENOMS;
+/* The mix this device has chosen, per kind of place: chips in the bank and a poker stack are different piles. */
+const chosenMix = where => (store.get('pd-mix') || {})[where] || null;
+const saveMix = (where, mix) => store.set('pd-mix', Object.assign(store.get('pd-mix') || {}, { [where]: mix }));
+/* The chips that make up this total right now. A chosen mix is kept up to date as the total moves. */
+function myChips(where, total) {
+  const mix = chosenMix(where);
+  if (!mix) return Wallet.pile(null, total);
+  const now = Wallet.pile(mix, total);
+  saveMix(where, now);
+  return now;
+}
+const spendChips = (where, chips) => { if (chosenMix(where)) saveMix(where, Wallet.spend(chosenMix(where), chips)); };
+/* Swapping chips for others of the same worth. Free, and as often as you like. */
+function changeChips(where, total, done, say = '') {
+  let box = document.getElementById('exchange');
+  if (!box) { box = el('dialog'); box.id = 'exchange'; document.body.append(box); }
+  const draw = () => {
+    const mix = myChips(where, total), own = !!chosenMix(where);
+    const press = (text, label, next) => {
+      const b = el('button', 'small', text);
+      b.type = 'button'; b.disabled = !next; b.setAttribute('aria-label', label);
+      b.onclick = () => { saveMix(where, next); sound('chip'); draw(); done(); };
+      return b;
+    };
+    const rows = DENOMS.filter(d => d <= total).map(d => {
+      const row = el('div', 'swap');
+      const most = Wallet.all(total, d);
+      row.dataset.value = d;
+      row.append(chipEl(d), el('strong', '', '×' + (mix[d] || 0)), press('−', 'Break a ' + d, Wallet.split(mix, d)),
+        press('+', 'One more ' + d, Wallet.add(mix, d)), press('Max', 'As many ' + d + 's as fit', (mix[d] || 0) === most[d] ? null : most));
+      return row;
+    });
+    const auto = el('button', 'wide' + (own ? '' : ' primary'), own ? 'Split automatically' : 'Split automatically ✓');
+    auto.type = 'button'; auto.disabled = !own;
+    auto.onclick = () => { saveMix(where, null); draw(); done(); };
+    const x = el('button', 'x', '×');
+    x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => box.close();
+    box.replaceChildren(x, el('h2', '', 'Change chips'), el('p', 'muted', say || total + ' chips. You can only bet what these chips add up to. Changing is free.'), ...rows, auto);
+  };
+  draw();
+  if (!box.open) box.showModal();
+}
+function changeButton(where, total, done) {
+  const b = el('button', 'small change-chips', 'Change chips');
+  b.type = 'button'; b.onclick = () => changeChips(where, total, done);
+  return b;
+}
+/* A player's name at the top of their box: plain grey unless they wear a nameplate, with their title under it. */
+function namePlate(name, plate, title) {
+  const card = el('div', 'namecard');
+  card.append(el('div', 'name' + (/^plate-[a-z0-9]+$/.test(plate || '') ? ' plate ' + plate : ''), name));
+  const t = typeof TITLES !== 'undefined' && TITLES.find(title);
+  if (t) card.append(el('div', 'title-tag', t.name));
+  return card;
 }
 /* `set` is the look of whoever the chips belong to; left out, it is this device's own. '' is the house set. */
 const ownLook = kind => (store.get('pd-wearing') || {})[kind] || '';
@@ -101,10 +139,10 @@ function miniChip(set) {
   c.textContent = '';
   return c;
 }
-function chipStacks(amount, set) {
+function chipStacks(amount, set, mix) {
   const wrap = el('div', 'stacks');
   wrap.setAttribute('aria-label', amount + ' in chips');
-  for (const [value, count] of breakChips(amount)) {
+  for (const [value, count] of Object.entries(mix || Wallet.auto(amount)).map(e => [Number(e[0]), e[1]]).reverse()) {
     const col = el('div', 'stack-col'), pile = el('div', 'pile');
     for (let i = 0; i < Math.min(count, 10); i++) pile.append(chipEl(value, set));
     col.append(pile, el('div', 'count', '×' + count));

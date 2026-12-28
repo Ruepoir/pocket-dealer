@@ -11,7 +11,6 @@ const Social = (() => {
   /* Everything a player has on, drawn small. */
   function looks(w) {
     const row = el('div', 'worn-row');
-    row.append(miniChip(w.chips || ''));
     if (typeof Art !== 'undefined') {
       if (w.fleet) row.append(Art.node('w-ship', Art.ship(w.fleet, 3)));
       if (w.horse) row.append(Art.node('w-horse', Art.horse(0, w.horse)));
@@ -159,6 +158,34 @@ const Social = (() => {
     input.onchange = async () => { if (!await choose(input.dataset.notify, input.checked, $('notifyNote'))) input.checked = !input.checked; };
   }
   if ($('openPrefs')) $('openPrefs').addEventListener('click', () => { $('notify').hidden = !account(); });
+  /* ---- New titles slide in at the bottom ---- */
+  const queue = [];
+  let showing = false, asked = 0;
+  function announce() {
+    if (showing || !queue.length) return;
+    showing = true;
+    const t = queue.shift(), card = el('div', 'toast'), words = el('div');
+    card.setAttribute('role', 'status');
+    words.append(el('small', '', 'Title earned'), el('strong', '', t.name));
+    if (t.reward) words.append(el('small', '', 'Unlocked: ' + t.reward));
+    card.append(TITLES.badge(t), words);
+    document.body.append(card);
+    sound('win');
+    setTimeout(() => card.classList.add('going'), 4200);
+    setTimeout(() => { card.remove(); showing = false; announce(); }, 4700);
+  }
+  async function newTitles() {
+    if (!account() || document.hidden || Date.now() - asked < 4000) return;
+    asked = Date.now();
+    try {
+      const got = await call('titles');
+      queue.push(...got.fresh.map(TITLES.find).filter(Boolean));
+      announce();
+    } catch (e) { /* offline: they are announced next time */ }
+  }
+  setInterval(newTitles, 6000);
+  document.addEventListener('visibilitychange', newTitles);
+  setTimeout(newTitles, 300);
   setInterval(pulse, 5000);
   document.addEventListener('visibilitychange', pulse);
   setTimeout(pulse, 0);
